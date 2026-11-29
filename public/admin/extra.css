@@ -419,3 +419,12 @@ td>.cell-sub{display:block;margin-top:2px}
 .icon-previews canvas{display:block;width:96px;height:96px;border:1px solid var(--line,#dee5dd);background:repeating-conic-gradient(#eef1f3 0 25%,#fff 0 50%) 50%/16px 16px}
 .icon-previews canvas.rounded{border-radius:22px}
 @media(max-width:650px){.icon-row{grid-template-columns:1fr}.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Sign-in, admin accounts and 網站基本資料 (account.js) */
+.choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 16px;margin:6px 0 4px}
+.choice-grid .choice{min-height:44px;margin:0;font-size:14px;gap:8px}
+.admin-row h4,#add-admin h4{margin:0 0 6px;overflow-wrap:anywhere}
+.admin-row .editor-actions,#add-admin .button{margin-top:8px}
+.temporary-password code{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:22px;letter-spacing:.06em;overflow-wrap:anywhere;user-select:all}
+.site-link-row{margin:0 0 12px;min-width:0}.site-link-row legend{font-weight:700;padding:0 4px}
+.local-token{margin-top:18px}.local-token summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.sidebar-footer #change-password{margin-right:8px}
