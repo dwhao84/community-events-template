@@ -12,11 +12,10 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('..',import.meta.url));
 export const SAMPLE_ID='sample-local-demo';
 export const randomToken=(bytes=32)=>randomBytes(bytes).toString('base64url');
-// .dev.vars.example → .dev.vars：秘密換成隨機值，取消註解本機那三行；Turnstile 測試鍵與 Resend 維持原樣。
+// .dev.vars.example → .dev.vars：第一位管理員密碼換成隨機值，取消註解本機那三行；Turnstile 測試鍵與 Resend 維持原樣。
 export function devVarsFrom(example,rand=randomToken){
  return example
-  .replace(/^RATE_SALT=.*$/m,()=>`RATE_SALT=${rand()}`)
-  .replace(/^FEEDBACK_TOKEN_SECRET=.*$/m,()=>`FEEDBACK_TOKEN_SECRET=${rand()}`)
+  .replace(/^ADMIN_PASSWORD=.*$/m,()=>`ADMIN_PASSWORD=${rand()}`)
   .replace(/^# APP_ENV=development$/m,'APP_ENV=development')
   .replace(/^# SITE_URL=(http:\/\/localhost:\d+)$/m,'SITE_URL=$1')
   .replace(/^# LOCAL_ADMIN_TOKEN=.*$/m,()=>`LOCAL_ADMIN_TOKEN=${rand()}`);

@@ -25,23 +25,11 @@
   },
   "cloudflare": {
     "bindings": {
-      "RATE_SALT": {
-        "description": "32 字以上的隨機文字，用來保護報名速率限制（必填）"
-      },
-      "FEEDBACK_TOKEN_SECRET": {
-        "description": "32 字以上的隨機文字，用來簽署課程回饋連結（必填）"
-      },
       "ADMIN_BOOTSTRAP_EMAIL": {
-        "description": "第一位管理員的 Email；第一次登入後台時自動授予全部權限"
+        "description": "第一位管理員的 Email（登入後台用的帳號）"
       },
-      "TURNSTILE_SECRET_KEY": {
-        "description": "強烈建議：Cloudflare Turnstile 的 Secret Key，防止機器人灌報名；須同時在 wrangler.jsonc 填 TURNSTILE_SITE_KEY"
-      },
-      "RESEND_API_KEY": {
-        "description": "選填：要寄 Email 通知時填 Resend API Key"
-      },
-      "RESEND_WEBHOOK_SECRET": {
-        "description": "選填：Resend Webhook 簽章密鑰"
+      "ADMIN_PASSWORD": {
+        "description": "第一位管理員第一次登入的密碼，至少 10 個字元；登入後會要求改成自己的密碼"
       },
       "DB": {
         "description": "活動與報名資料庫（自動建立）"
