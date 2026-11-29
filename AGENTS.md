@@ -20,6 +20,7 @@
 | 管理後台 | `public/admin/`：活動、場次、報名、照片及其他管理操作；`public/admin/tools.js`：新增活動精靈、隱藏／刪除／復原、代填與刪除報名者、統計、首頁 Banner、關於我們與自訂頁面編輯器（儲存即生效，不需部署）；`public/admin/account.js`：登入畫面、修改密碼、管理員帳號（新增、重設密碼、移除、模組權限）與「網站基本資料」。 |
 | 路由與安全標頭 | `src/worker.js`：靜態檔案、API、媒體路由、安全標頭與排程入口。 |
 | 業務與權限 | `src/api.js`、`src/admin-tools.js`、`src/lib.js`、`src/auth.js`、`src/runtime.js`：報名規則、收費與人次上限、資料驗證、管理員驗證與模組授權。管理員驗證預設為內建密碼登入（首位管理員由 `ADMIN_BOOTSTRAP_EMAIL`＋`ADMIN_PASSWORD` 秘密建立，HttpOnly Session Cookie）；`wrangler.jsonc` 填了 `ACCESS_TEAM_DOMAIN`／`ACCESS_AUD` 時改用 Cloudflare Access。`RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 未設成秘密時由 `src/runtime.js` 自動產生並存於 D1 `app_secrets`。 |
+| 現場問答 | `src/quiz.js`、`migrations/0005_live_quiz.sql`、`public/quiz.html`、`public/quiz.js`、`public/quiz.css`、`public/admin/quiz.js`：主辦方出選擇題、投影主持（QR Code 加入、倒數、公布答案、排行榜）；參加者只填暱稱，手機權杖只存雜湊、以 `X-Quiz-Player` 標頭送出。作答中不得透露答案、選項分布或分數變化；作答時機與每場 300 人上限由觸發器保護。 |
 | 行事曆 | `src/calendar.js`：公開 `.ics` 與 Google 日曆連結，不含任何報名者資料。 |
 | 圖片與郵件 | `src/photos.js` 處理 R2 媒體；`src/mail.js` 處理通知工作、寄送與 Webhook。 |
 | 網站分析 | `public/analytics.js` 與 `docs/analytics.md`：同意管理、事件白名單及 GA4 設定。 |

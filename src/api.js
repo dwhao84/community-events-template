@@ -5,6 +5,7 @@ import {uploadPhoto,thumbnail,updatePhoto,media} from './photos.js';
 import {validateTemplate,renderTemplate,payloadFor,processJobs} from './mail.js';
 import {feedbackAdmin} from './feedback.js';
 import {feedbackKinds} from './feedback-core.js';
+import {quizAdmin} from './quiz.js';
 import {site,currentSiteInfo,validateSiteInfo,savedSiteInfo,siteInfoFields} from './site.js';
 import {turnstileSiteKey,verifyTurnstile} from './turnstile.js';
 import {feeInput,seatLimitInput,quickEvent,duplicateEvent,setHidden,deleteEvent,restoreEvent,addRegistration,purgeRegistration,stats,statsCSV,uploadSiteImage,bannersAPI,publicBanners,aboutAPI,blockPageAPI,customPageMeta,appearanceAPI} from './admin-tools.js';
@@ -293,6 +294,7 @@ export async function adminAPI(req,env,admin,url,parts,b) {
  if(resource==='banners'){need('photos');return bannersAPI(req,env,admin,url,method,id,action,b);}
  if(resource==='about'){need('events');if(method!=='GET'&&method!=='PUT')fail(405,'不支援此方法');return aboutAPI(db,admin,method,b);}
  if(resource==='page'){need('events');if(method!=='GET'&&method!=='PUT')fail(405,'不支援此方法');return blockPageAPI(db,admin,'page',method,b);}
+ if(resource==='quizzes'){need('events');return quizAdmin(req,env,admin,url,parts,b);}
  if(resource==='feedback')return feedbackAdmin(req,env,admin,url,parts,b,need);
  if(resource==='photos'){
   need('photos');if(method==='GET'){if(action==='media')return media(req,env,id,true);return all(db,'SELECT * FROM event_photos WHERE event_id=? ORDER BY sort_order,created_at',url.searchParams.get('event_id'));}

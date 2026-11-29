@@ -5,6 +5,7 @@ import {publicData,publicForm,register,adminAPI} from './api.js';
 import {media} from './photos.js';
 import {webhook,processJobs} from './mail.js';
 import {feedbackPublic} from './feedback.js';
+import {quizPublic} from './quiz.js';
 import {publicSite} from './site.js';
 import {calendarFile,publicAbout,publicBlocks,siteImageMedia} from './admin-tools.js';
 import {siteAppearanceCSS,siteIcon} from './admin-tools.js';
@@ -72,6 +73,8 @@ export async function handle(req,configured) {
    if(p[1]==='sessions'&&p[3]==='form'&&method==='GET')return secure(response(await publicForm(env,p[2])),true);
    if(p[1]==='sessions'&&p[3]==='registrations'&&method==='POST')return secure(response(await register(req,env,p[2],b),201),true);
    if(p[1]==='feedback'&&((p.length===3&&method==='GET')||(p.length===4&&p[3]==='submit'&&method==='POST')))return private_(secure(response(await feedbackPublic(req,env,p[2],p[3],b)),true));
+   // Live quiz: phones send their player token in X-Quiz-Player, never in the URL.
+   if(p[1]==='quiz'&&((p.length===3&&method==='GET')||(p.length===4&&['join','answer'].includes(p[3])&&method==='POST')))return secure(response(await quizPublic(req,env,p[2],p[3],b)),true);
    fail(404,'找不到 API');
   }
   // Site images (banners, About page) are public; event photos keep their publish checks.
@@ -82,6 +85,8 @@ export async function handle(req,configured) {
   if(p[0]==='admin'&&p[1]==='feedback'&&method==='GET')return secure(await env.ASSETS.fetch(new Request(new URL('/admin/',url),{headers:req.headers})));
   // /feedback/:slug and /feedback/:slug/success share one static page; analytics is never loaded there.
   if((p[0]==='feedback'||p[0]==='feedback.html')&&p.length<=3&&method==='GET')return private_(secure(await env.ASSETS.fetch(new Request(new URL('/feedback',url),{headers:req.headers}))));
+  // /quiz and /quiz/:code (the join link in the QR code) share one static page.
+  if(p[0]==='quiz'&&p.length<=2&&method==='GET')return secure(await env.ASSETS.fetch(new Request(new URL('/quiz',url),{headers:req.headers})));
   // The organizer-defined page used to live at /safety.html; keep old links working.
   if(method==='GET'&&url.pathname==='/safety.html')return secure(Response.redirect(new URL('/page.html',url),301));
   if(method==='GET'&&url.pathname==='/admin/*'&&url.searchParams.get('__cf_access_message')==='logged_out')return secure(Response.redirect(new URL('/admin/',url),302));
@@ -94,6 +99,8 @@ export async function handle(req,configured) {
    const str=String(error.message);if(/capacity_exceeded/.test(str)){status=409;message='剩餘名額不足，請重新整理名單';}
    else if(/seat_limit_exceeded/.test(str)){status=400;message='超過每筆報名人數上限';}
    else if(/session_or_form_changed|session_closed/.test(str)){status=409;message='場次或表單已變更，請重新載入';}
+   else if(/quiz_answer_closed/.test(str)){status=409;message='這一題已經結束';}
+   else if(/quiz_join_closed/.test(str)){status=409;message='問答已額滿或已經結束';}
    else if(/UNIQUE constraint/.test(str)){status=409;message='資料已存在或剛剛已提交，請重新整理';}
    else if(/published_form_immutable/.test(str)){status=409;message='已發布版本不可覆寫';}
    else if(/feedback_[a-z_]+/.test(str)){status=409;message='課程回饋狀態已變更，請重新整理';}
