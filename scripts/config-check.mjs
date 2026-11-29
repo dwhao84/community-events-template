@@ -24,7 +24,7 @@ export function checkWrangler(w){
  if(v.APP_ENV!=='production')errors.push('wrangler.jsonc vars.APP_ENV 必須是 "production"；本機開發改在 .dev.vars 設 APP_ENV=development');
  const url=v.SITE_URL??'';
  if(!isStr(url))errors.push('wrangler.jsonc vars.SITE_URL 必須是文字');
- else if(url==='')warnings.push('SITE_URL 尚未填寫：第一次部署後把 workers.dev 網址填回來再部署一次（npm run deploy:first 會自動處理）');
+ else if(url==='')warnings.push('SITE_URL 尚未填寫：網站會自動使用管理員登入時的網址；用自訂網域時建議填上（npm run deploy:first 會自動回填 workers.dev 網址）');
  else if(url.endsWith('/'))errors.push(`SITE_URL 結尾不要加 /（目前：${url}）`);
  else if(!/^https:\/\/[a-z0-9.-]+$/i.test(url))errors.push(`SITE_URL 必須是 https:// 開頭的網址，不含路徑或埠號（目前：${url}）`);
  if(!['disabled','resend','mock'].includes(v.MAIL_MODE??'disabled'))errors.push('MAIL_MODE 只能是 disabled、resend 或 mock');

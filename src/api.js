@@ -1,11 +1,11 @@
 import {signatureJSON} from './signature.js';
 import {fail,uid,nowISO,stmt,one,all,run,settings,audit,text,iso,reminderAt,normalizeEmail,validateAnswers,validateFields,csvCell,modules,rateLimit,emailValid,dateLabel} from './lib.js';
-import {authorize} from './auth.js';
+import {authorize,accessMode,changePassword,issueTemporaryPassword} from './auth.js';
 import {uploadPhoto,thumbnail,updatePhoto,media} from './photos.js';
 import {validateTemplate,renderTemplate,payloadFor,processJobs} from './mail.js';
 import {feedbackAdmin} from './feedback.js';
 import {feedbackKinds} from './feedback-core.js';
-import {site} from './site.js';
+import {site,currentSiteInfo,validateSiteInfo,savedSiteInfo,siteInfoFields} from './site.js';
 import {turnstileSiteKey,verifyTurnstile} from './turnstile.js';
 import {feeInput,seatLimitInput,quickEvent,duplicateEvent,setHidden,deleteEvent,restoreEvent,addRegistration,purgeRegistration,stats,statsCSV,uploadSiteImage,bannersAPI,publicBanners,aboutAPI,blockPageAPI,customPageMeta,appearanceAPI} from './admin-tools.js';
 const requiredRow=async(db,table,id)=>{const row=await one(db,`SELECT * FROM ${table} WHERE id=?`,id);if(!row)fail(404,'找不到資料');return row;};
@@ -26,7 +26,7 @@ export async function publicData(env) {
  sortByDate(events);
  return {brand:cfg.brand,english_brand:cfg.english_brand,events,banners:await publicBanners(env.DB),custom_page:customPageMeta(cfg),privacy:{version:cfg.privacy_version,summary:cfg.privacy_summary,body:cfg.privacy_body,statement:cfg.participation_statement}};
 }
-const participantRowLimit=100,ageGroups=['大','小'],genders=['男','女','其他'],identities=site.identities;
+const participantRowLimit=100,ageGroups=['大','小'],genders=['男','女','其他'];
 // Optional for older clients; when sent, one row per seat (capped) so the sign-in sheet matches the paper form.
 export function participantsInput(value,seats){
  if(value===undefined||value===null)return null;
@@ -35,7 +35,7 @@ export function participantsInput(value,seats){
   if(!p||typeof p!=='object'||Array.isArray(p))fail(400,'參加者資料格式錯誤');
   const name=typeof p.name==='string'?p.name.trim():'';if(name.length>50)fail(400,'每位姓名最多 50 字',{participants:`第 ${i+1} 位姓名最多 50 字`});
   if(i>0&&!name)fail(400,`請填寫第 ${i+1} 位參加者姓名`,{participants:`請填寫第 ${i+1} 位參加者姓名`});
-  for(const [k,list] of [['age_group',ageGroups],['gender',genders],['identity',identities]])if(![undefined,null,'',...list].includes(p[k]))fail(400,'參加者選項錯誤');
+  for(const [k,list] of [['age_group',ageGroups],['gender',genders],['identity',site.identities]])if(![undefined,null,'',...list].includes(p[k]))fail(400,'參加者選項錯誤');
   return {name,age_group:p.age_group||'',gender:p.gender||'',identity:p.identity||''};
  });
  return JSON.stringify(rows);
@@ -43,7 +43,7 @@ export function participantsInput(value,seats){
 export async function publicForm(env,id) {
  const s=await one(env.DB,sessionQuery+" WHERE s.id=? AND s.status='published' AND e.status='published' AND e.hidden=0 AND e.deleted_at IS NULL",id);if(!s)fail(404,'找不到場次');
  const form=await requiredRow(env.DB,'form_versions',s.active_form_id);if(form.status!=='published')fail(404,'表單尚未發布');
- const cfg=await settings(env.DB);return {turnstile_site_key:turnstileSiteKey(env),session:s,form:{id:form.id,version:form.version,handwritten_name:true,participants:{max:participantRowLimit,age_groups:ageGroups,genders,identities},fields:JSON.parse(form.fields_json).map(f=>f.id==='name'?{...f,label:'請幫我填寫真實姓名',placeholder:'請填寫真實姓名'}:f.id==='participant_count'?{...f,max:Math.min(f.max??100000,s.max_seats_per_registration)}:f)},privacy:{version:cfg.privacy_version+':signin-fields-v1',summary:cfg.privacy_summary+' 您可手寫姓名，筆跡將用於報名核對及活動簽到表；每位參加者的姓名、大人／小孩、性別與身分用於製作活動簽到表。',body:cfg.privacy_body+'\n手寫姓名筆跡與報名資料一併保存，用於活動報名核對；實際到場後可帶入簽到表。亦可選擇鍵盤輸入姓名。\n每位參加者的姓名、大人／小孩、性別與身分（'+identities.join('、')+'）僅用於本場活動簽到表與名冊留存；性別、大人／小孩與身分可留空。',statement:cfg.participation_statement}};
+ const cfg=await settings(env.DB);return {turnstile_site_key:turnstileSiteKey(env),session:s,form:{id:form.id,version:form.version,handwritten_name:true,participants:{max:participantRowLimit,age_groups:ageGroups,genders,identities:site.identities},fields:JSON.parse(form.fields_json).map(f=>f.id==='name'?{...f,label:'請幫我填寫真實姓名',placeholder:'請填寫真實姓名'}:f.id==='participant_count'?{...f,max:Math.min(f.max??100000,s.max_seats_per_registration)}:f)},privacy:{version:cfg.privacy_version+':signin-fields-v1',summary:cfg.privacy_summary+' 您可手寫姓名，筆跡將用於報名核對及活動簽到表；每位參加者的姓名、大人／小孩、性別與身分用於製作活動簽到表。',body:cfg.privacy_body+'\n手寫姓名筆跡與報名資料一併保存，用於活動報名核對；實際到場後可帶入簽到表。亦可選擇鍵盤輸入姓名。\n每位參加者的姓名、大人／小孩、性別與身分（'+site.identities.join('、')+'）僅用於本場活動簽到表與名冊留存；性別、大人／小孩與身分可留空。',statement:cfg.participation_statement}};
 }
 export async function register(req,env,id,b) {
  await rateLimit(req,env,'registration',12);
@@ -109,7 +109,7 @@ function attendeeInput(b,max){
   if(!Array.isArray(people)||people.length!==names.length)fail(400,'簽到人數不符');
   const signatures=people.map(p=>{
    if(!p||typeof p!=='object')fail(400,'簽到資料格式錯誤');
-   if(!['','大','小'].includes(p.age_group||'')||!['','男','女','其他'].includes(p.gender||'')||!['',...identities].includes(p.identity||''))fail(400,'簽到選項錯誤');
+   if(!['','大','小'].includes(p.age_group||'')||!['','男','女','其他'].includes(p.gender||'')||!['',...site.identities].includes(p.identity||''))fail(400,'簽到選項錯誤');
    if(p.fee_status!==undefined&&p.fee_status!==null&&!['','free','paid'].includes(p.fee_status))fail(400,'活動收費情形錯誤');
    if(p.fee_status==='paid'&&(!Number.isInteger(p.fee_amount)||p.fee_amount<0||p.fee_amount>1000000))fail(400,'繳費金額須為 0–1000000 元整數');
    if(p.signature===undefined||p.signature===null)return null;
@@ -209,7 +209,16 @@ async function checkinAPI(db,admin,url,method,id,action,b,now,need){
 export async function adminAPI(req,env,admin,url,parts,b) {
  const db=env.DB,cfg=await settings(db),method=req.method,resource=parts[0],id=parts[1],action=parts[2],now=nowISO();
  const need=m=>authorize(admin,m,cfg);
- if(resource==='me')return {email:admin.email,permissions:admin.permissions,local:admin.local,modules:cfg.modules};
+ if(resource==='me')return {email:admin.email,permissions:admin.permissions,local:admin.local,mode:admin.mode,must_change:!!admin.must_change,modules:cfg.modules};
+ if(resource==='account'&&id==='password'&&method==='POST')return changePassword(req,env,admin,b);
+ // 網站基本資料: community name, site name, links and participant identities; saving takes effect immediately.
+ if(resource==='site'){
+  need('admins');if(method==='GET')return {info:currentSiteInfo(),saved:!!cfg.site_info};
+  if(method!=='PUT')fail(405,'不支援此方法');
+  const info=validateSiteInfo(b,errors=>fail(400,'請檢查網站基本資料',errors));
+  await db.batch([stmt(db,"INSERT INTO settings VALUES('site_info',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(info)),audit(db,admin.email,'site.update','site_info',{keys:siteInfoFields})]);
+  savedSiteInfo(db,info);return {ok:true,info:currentSiteInfo()};
+ }
  if(resource==='appearance'){need('admins');return appearanceAPI(db,env,admin,method,id,b);}
  if(resource==='settings'){
   need('admins');if(method==='GET')return cfg;
@@ -320,11 +329,22 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   }
  }
  if(resource==='admins'){
-  need('admins');if(method==='GET')return all(db,'SELECT * FROM admin_permissions ORDER BY email,module');
+  need('admins');const password=!accessMode(env);
+  if(method==='GET'){const rows=await all(db,'SELECT * FROM admin_permissions ORDER BY email,module');if(url.searchParams.get('view')!=='list')return rows;
+   const accounts=password?await all(db,'SELECT email,must_change FROM admin_accounts'):[];const list=[...new Set(rows.map(r=>r.email))].map(email=>({email,permissions:rows.filter(r=>r.email===email).map(r=>r.module),has_password:accounts.some(a=>a.email===email),must_change:accounts.some(a=>a.email===email&&a.must_change===1)}));
+   return {mode:password?'password':'access',me:admin.email,modules,admins:list};}
+  // POST /api/admin/admins/reset {email}: a new temporary password for another admin (password login only).
+  if(id==='reset'&&method==='POST'){if(!password)fail(400,'Cloudflare Access 登入不使用網站密碼');const email=normalizeEmail(b.email);if(email===admin.email)fail(400,'請用「修改密碼」變更自己的密碼');if(!(await one(db,'SELECT 1 AS ok FROM admin_permissions WHERE email=? LIMIT 1',email)))fail(404,'找不到這位管理員');return {temporary_password:await issueTemporaryPassword(env,admin,email)};}
+  if(id)fail(404,'找不到 API');
   if(!emailValid(b.email)||!Array.isArray(b.permissions)||b.permissions.some(m=>!modules.includes(m)))fail(400,'管理員或權限格式錯誤');
   const email=normalizeEmail(b.email);if(email===admin.email&&!b.permissions.includes('admins'))fail(400,'不能移除自己的管理員管理權限');
   const managers=await all(db,"SELECT DISTINCT email FROM admin_permissions WHERE module='admins'");if(managers.length===1&&managers[0].email===email&&!b.permissions.includes('admins'))fail(400,'須保留至少一位系統管理員');
-  await db.batch([stmt(db,'DELETE FROM admin_permissions WHERE email=?',email),...b.permissions.map(m=>stmt(db,'INSERT INTO admin_permissions VALUES(?,?)',email,m)),audit(db,admin.email,'admin.permissions',email,{permissions:b.permissions})]);return {ok:true};
+  const existing=await one(db,'SELECT 1 AS ok FROM admin_permissions WHERE email=? LIMIT 1',email);
+  // An empty permission list removes the admin; with password login their account and sessions go too.
+  await db.batch([stmt(db,'DELETE FROM admin_permissions WHERE email=?',email),...b.permissions.map(m=>stmt(db,'INSERT INTO admin_permissions VALUES(?,?)',email,m)),...(!b.permissions.length&&password?[stmt(db,'DELETE FROM admin_sessions WHERE email=?',email),stmt(db,'DELETE FROM admin_accounts WHERE email=?',email)]:[]),audit(db,admin.email,'admin.permissions',email,{permissions:b.permissions})]);
+  // A new admin under password login gets a temporary password, shown once to the admin who added them.
+  if(!existing&&b.permissions.length&&password&&!(await one(db,'SELECT 1 AS ok FROM admin_accounts WHERE email=?',email)))return {ok:true,temporary_password:await issueTemporaryPassword(env,admin,email)};
+  return {ok:true};
  }
  if(resource==='audit'){need('admins');return all(db,'SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200');}
  fail(404,'找不到 API');

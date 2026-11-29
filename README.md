@@ -25,6 +25,8 @@
 - 首頁 Banner 管理：上傳、排序、上架／下架、設定期間、刪除。
 - 「關於我們」頁編輯器：主標題、文字、卡片（2／3／4 欄）、圖文並排、連結、聯絡資訊等區塊，可自由排序並調整底色與對齊。
 - Email 通知（選用）：收件、確認、行前提醒、取消；課程回饋問卷。
+- 網站基本資料：社區名稱、網站名稱、標語、首頁文字、社區連結、參加者身分選項、信件署名，都在後台修改，儲存後全站立即套用，不用改檔案或重新部署。
+- 內建管理員登入：Email ＋ 密碼，不用另外設定登入服務；在「營運設定」新增管理員、重設密碼、移除管理員。想改用 Cloudflare Access 也可以（選用）。
 - 權限分模組：活動、報名、報到、照片、通知、匯出、回饋、管理員。
 
 ## 首頁畫面
@@ -105,7 +107,7 @@
 
 ## 後台畫面
 
-主辦方在 `<你的網址>/admin/` 管理活動，用管理員 Email 收驗證碼登入。
+主辦方在 `<你的網址>/admin/` 管理活動，用管理員 Email 和密碼登入。
 
 ### 電腦版
 
@@ -165,6 +167,16 @@
 
 全部用免費方案就能運作，見下方「費用」。
 
+最快的方式是按上方的 **Deploy to Cloudflare** 按鈕，不用改任何檔案、不用打指令：
+
+1. 按按鈕，登入 Cloudflare 與 GitHub。
+2. 填兩個欄位：管理員 Email、第一次登入用的密碼（至少 10 個字元）。
+3. 等部署完成，拿到網站網址。
+4. 打開 `<你的網址>/admin/`，用剛才的 Email 和密碼登入，系統會請你改成自己的新密碼。
+5. 在後台依序設定「網站基本資料」、「網站外觀」（配色）、「首頁 Banner」，再建立第一個活動。
+
+細節見下方「方法二」。想讓 AI 一步步帶著做，或要在自己電腦上先預覽，用「方法一」。
+
 - 想自己一步步照著做：看 [`docs/setup-guide.md`](docs/setup-guide.md)（每一步的指令與預期結果）。
 - 想知道哪些事一定要自己動手（登入帳號、輸入秘密、後台設定）：看 [`docs/manual-handoffs.md`](docs/manual-handoffs.md)。
 
@@ -176,7 +188,7 @@
 
 > 第一次上架，用 community-setup 帶我設定。
 
-AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/SKILL.md) 帶你：先確認不會蓋到已經存在的網站，再一關一關問你需要的資料（社區名稱、網址、管理員 Email、要不要寄信……），一次問幾題、附上範例，你回答「用預設」也可以。答案只存在你的電腦（`.local/setup-answers.json`），AI 會自動寫進網站設定，再帶你預覽、部署、設定後台登入，最後完成開站檢查。每次要部署或建立雲端資源之前，AI 都會先問你。題目清單在 [`scripts/setup-questions.mjs`](scripts/setup-questions.mjs)。中途中斷也沒關係，下次說「接著上次的上架進度」就會從停下的地方繼續。
+AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/SKILL.md) 帶你：先確認不會蓋到已經存在的網站，再一關一關問你需要的資料（社區名稱、網址、管理員 Email、要不要寄信……），一次問幾題、附上範例，你回答「用預設」也可以。答案只存在你的電腦（`.local/setup-answers.json`），AI 會自動寫進網站設定，再帶你預覽、部署、第一次登入後台，最後完成開站檢查。每次要部署或建立雲端資源之前，AI 都會先問你。題目清單在 [`scripts/setup-questions.mjs`](scripts/setup-questions.mjs)。中途中斷也沒關係，下次說「接著上次的上架進度」就會從停下的地方繼續。
 
 - Claude Code 讀 `CLAUDE.md`，Codex 讀 `AGENTS.md`，Gemini CLI 讀 `GEMINI.md`，三者內容相同。
 - skill 同時放在 `.claude/skills/` 與 `.agents/skills/`。
@@ -186,21 +198,33 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 1. 按上方按鈕，依畫面登入 Cloudflare 與 GitHub。Cloudflare 會：
    - 把程式複製到你的 GitHub；
    - 建立資料庫（D1）與圖片儲存（R2）；
-   - 請你填入秘密值，並完成部署。
+   - 請你填兩個秘密欄位，並完成部署。
 2. 秘密欄位：
-   - `RATE_SALT`、`FEEDBACK_TOKEN_SECRET`：各填一串 32 字以上的隨機文字。
-   - `ADMIN_BOOTSTRAP_EMAIL`：第一位管理員的 Email。
-   - `RESEND_*`：沒有要寄信可以留空。
-3. 部署完成後，在你自己的 repo：
-   - 修改 `site.config.json`，換成你的社區名稱、標語、連結與身分選項；
-   - 在 `wrangler.jsonc` 填入 `SITE_URL`（剛拿到的網址）。
+   - `ADMIN_BOOTSTRAP_EMAIL`：第一位管理員的 Email，也就是登入後台的帳號。
+   - `ADMIN_PASSWORD`：第一次登入後台的密碼，至少 10 個字元。一定要改掉表單裡的範例文字，範例密碼不能登入。登入後會要求改成新密碼，改好後這組密碼就失效。
 
-   push 後會自動重新部署。
-4. 繼續下面的「設定後台登入」。
+   其他保護用的秘密（報名速率限制、課程回饋連結簽章）由網站自動產生並存在資料庫，不用自己想。報名防護（Turnstile）與寄信（Resend）的金鑰之後再到 Worker 的 Settings → Variables and Secrets 加上。
+3. 部署完成後，繼續下面的「第一次登入後台」。不用修改任何檔案：社區名稱、標語、連結都在後台改。
+4. 選用：有自訂網域時，建議在你 repo 的 `wrangler.jsonc` 填入 `SITE_URL`（push 後會自動重新部署）。沒填時，網站會用管理員登入後台時的網址當作正式網址（例如寄提醒信裡的連結）。
 
-### 設定後台登入（兩種方法都需要）
+### 第一次登入後台（兩種方法都需要）
 
-後台用 Cloudflare Access 保護。只有你指定的 Email 能進入，登入時會寄驗證碼到信箱。
+後台預設用內建的 Email ＋ 密碼登入。
+
+1. 打開 `<你的網址>/admin/`，輸入 `ADMIN_BOOTSTRAP_EMAIL` 的 Email 和 `ADMIN_PASSWORD` 的密碼。
+   - 用 Deploy 按鈕：就是你在部署表單填的那組密碼。
+   - 用 AI 助理或 `npm run deploy:first`：密碼是隨機產生的，只存在你電腦的 `.local/first-admin-password.txt`，請自己打開檔案查看（不要貼進對話）。
+2. 畫面會出現「請設定新密碼」，改成只有你知道的密碼（至少 10 個字元）。改好之後才能使用其他功能，你也會成為擁有全部權限的第一位管理員。
+3. 之後修改密碼：左側選單的「修改密碼」。登入會維持 7 天。
+
+忘記密碼：
+
+- 其他管理員：請有「營運設定」權限的管理員在「營運設定 → 管理員」幫你「重設密碼」。
+- 第一位管理員：到 Cloudflare 儀表板 → Workers → 你的 Worker → Settings → Variables and Secrets，把 `ADMIN_PASSWORD` 改成一組**新的**值，用它登入後再設定新密碼。改好新密碼後，用過的值就失效。
+
+#### 選用：改用 Cloudflare Access 登入
+
+想改用 Cloudflare Access（登入時寄驗證碼到信箱）時再做；設定後，網站密碼登入會停用。
 
 1. Cloudflare 儀表板 → Zero Trust → Access → Applications → Add an application → Self-hosted。
 2. 網域填你的網站網址，保護兩個路徑：`admin` 和 `api/admin`。
@@ -228,15 +252,16 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 
 ### 開站前，在後台完成
 
-1. **營運設定**：寫正式的個資告知，換新版本號，勾選「可允許場次開放報名」。
-2. **關於我們頁面**：介紹你的社區。
-3. **網站外觀**：選配色、上傳網站圖示。
-4. **活動與場次 → ＋ 新增活動**：建立第一個活動。
-5. **首頁 Banner**：上傳活動海報（建議 1920×640 或 1920×1080），並連到活動。
+1. **網站基本資料**：社區名稱、網站名稱、標語、首頁文字、社區連結、參加者身分選項、信件署名。
+2. **營運設定**：寫正式的個資告知，換新版本號，勾選「可允許場次開放報名」。
+3. **關於我們頁面**：介紹你的社區。
+4. **網站外觀**：選配色、上傳網站圖示。
+5. **活動與場次 → ＋ 新增活動**：建立第一個活動。
+6. **首頁 Banner**：上傳活動海報（建議 1920×640 或 1920×1080），並連到活動。
 
 ## 使用說明
 
-後台網址是 `<你的網站>/admin/`，用管理員 Email 收驗證碼登入。左側選單每一項對應下面一節。
+後台網址是 `<你的網站>/admin/`，用管理員 Email 和密碼登入（改用 Cloudflare Access 的網站則是收驗證碼登入）。左側選單每一項對應下面一節。
 
 ### 辦一場活動的流程
 
@@ -272,6 +297,7 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 | 刪掉建錯的活動 | 按「刪除」並輸入活動名稱確認。還有有效報名時不能刪；刪錯可在「已刪除的活動」復原 |
 | 刪除某人的個資 | 先「取消報名」，再按「永久刪除個資」，刪了無法復原 |
 | 改報名表的欄位 | 報名表一旦發布就不能修改，要「從目前版本建立草稿」→ 修改 →「發布此版本」 |
+| 改社區名稱、標語、連結或身分選項 | 網站基本資料：修改後儲存，全站立即套用 |
 | 換網站顏色或圖示 | 網站外觀：選配色或自訂顏色，預覽確認後儲存；也可上傳網站圖示 |
 | 改「關於我們」頁 | 關於我們頁面：新增區塊、排序，調整底色與對齊 |
 | 加一位管理員 | 見下方「新增其他管理員」 |
@@ -279,14 +305,13 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 
 ### 新增其他管理員
 
-目前後台沒有新增管理員的畫面，要做兩件事：
+在後台「營運設定 → 管理員」操作（需要「營運設定」權限）：
 
-1. **Cloudflare Access**：Zero Trust → Access → Applications → 你的應用程式 → Policy，在 Emails 加上他的 Email，讓他能登入。
-2. **授權模組**：在專案資料夾執行下面的指令（或請 AI 助理代勞），把 Email 換成他的，只留要給的模組：
+1. 按新增管理員，填他的 Email，勾選要給的模組。
+2. 畫面會顯示一組**只出現一次**的臨時密碼，請當面或用私訊交給他。他第一次登入時要改成自己的密碼。
+3. 同一區也可以「重設密碼」（再產生一組臨時密碼）、修改模組權限，或「移除管理員」（對方會立刻被登出）。
 
-   ```sh
-   npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VALUES ('helper@example.org','events'),('helper@example.org','registrations'),('helper@example.org','checkin')"
-   ```
+改用 Cloudflare Access 的網站，另外要在 Zero Trust → Access → Applications → 你的應用程式 → Policy 的 Emails 加上他的 Email，他才能登入；登入用 Access 驗證碼，不需要臨時密碼。
 
 模組名稱：
 
@@ -299,7 +324,7 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 | `notifications` | 通知中心 |
 | `export` | 匯出 CSV |
 | `feedback` | 課程回饋 |
-| `admins` | 營運設定、網站外觀 |
+| `admins` | 營運設定（含管理員帳號）、網站基本資料、網站外觀 |
 
 只負責活動當天報到的志工，給 `checkin` 就好。
 
@@ -389,8 +414,9 @@ AI 繪圖常把中文字畫錯。建議讓 AI **只畫背景、不放字**，再
 | 活動、場次、報名表、名單 | 後台 |
 | 網站配色、網站圖示 | 後台「網站外觀」 |
 | 首頁 Banner、「關於我們」、個資告知、通知信範本 | 後台 |
-| 網站名稱、標語、社區連結、參加者身分選項、信件署名 | `site.config.json`（改完要部署） |
-| Email、GA4、網址、後台登入 | `wrangler.jsonc` 的 `vars` 與 Cloudflare 秘密 |
+| 網站名稱、標語、社區連結、參加者身分選項、信件署名 | 後台「網站基本資料」（`site.config.json` 只是預設值） |
+| 管理員、密碼 | 後台「營運設定 → 管理員」、左側選單「修改密碼」 |
+| Email、GA4、網址、Cloudflare Access（選用） | `wrangler.jsonc` 的 `vars` 與 Cloudflare 秘密 |
 | 吉祥物 | `public/assets/` |
 
 ## 給開發者
@@ -400,7 +426,8 @@ AI 繪圖常把中文字畫錯。建議讓 AI **只畫背景、不放字**，再
 - 本機測試 Turnstile：在 `.dev.vars` 填入 Cloudflare 的測試金鑰（見 `.dev.vars.example`），報名表會出現一定通過的測試方框。測試金鑰在正式環境會被拒絕。
 - 檢查：`npm run check`（設定檔格式預檢、語法、單元測試、migration 與觸發器）；只檢查設定檔：`npm run config:check`。
 - 整合測試：開著 `npm run dev`，執行 `TEST_ADMIN_TOKEN=<權杖> node tests/integration.mjs`。
-- 第一次部署：`npm run deploy:first -- --plan` 先看清單，同意後 `-- --yes --admin-email <Email>`；報名防護：`npm run setup:turnstile`。
+- 第一次部署：`npm run deploy:first -- --plan` 先看清單，同意後 `-- --yes --admin-email <Email>`。它會設定 `ADMIN_BOOTSTRAP_EMAIL` 與隨機的 `ADMIN_PASSWORD`（已存在就不改），密碼只寫進 `.local/first-admin-password.txt`（不提交）。報名防護：`npm run setup:turnstile`。
+- 後台登入：沒設定 `ACCESS_TEAM_DOMAIN`／`ACCESS_AUD` 時用內建密碼登入（HttpOnly Cookie，7 天）；兩個都填了就改用 Cloudflare Access。`RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 沒設成秘密時，Worker 會自動產生並存在 D1（`app_secrets`）。本機後台仍可用 `.dev.vars` 的 `LOCAL_ADMIN_TOKEN` 登入（登入畫面的「本機開發」）。
 - 之後部署：`npm run deploy`（`wrangler deploy` 後套用遠端 migration）。
 - 規範、架構與驗收清單見 [`AGENTS.md`](AGENTS.md)；GA4 見 [`docs/analytics.md`](docs/analytics.md)。
 - 資料庫異動請新增編號接續的 migration，不要改舊檔。容量、狀態與每筆人數上限由 D1 觸發器強制執行。
@@ -409,7 +436,7 @@ AI 繪圖常把中文字畫錯。建議讓 AI **只畫背景、不放字**，再
 
 - 時區固定為台灣（Asia/Taipei）。
 - 不做線上金流；收費只顯示金額與說明。
-- 後台登入需要手動設定 Cloudflare Access 一次。
+- 第一位管理員忘記密碼時，要到 Cloudflare 的 Worker 設定把 `ADMIN_PASSWORD` 換成新值（其他管理員可由管理員在後台重設）。
 
 本模板改寫自一個實際運作中的社區活動報名網站。
 

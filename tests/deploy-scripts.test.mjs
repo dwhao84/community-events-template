@@ -7,13 +7,13 @@ import {r2Disabled,bucketNames,workerMissing} from '../scripts/deploy-bootstrap.
 import {siteKeyValid,widgetFor} from '../scripts/setup-turnstile.mjs';
 import {parseJSONC} from '../scripts/config-check.mjs';
 
-test('本機設定：.dev.vars 由範例產生，秘密換成隨機值並開啟本機三行',()=>{
+test('本機設定：.dev.vars 由範例產生，管理員密碼與本機權杖換成隨機值並開啟本機三行',()=>{
  const example=readFileSync(new URL('../.dev.vars.example',import.meta.url),'utf8');let n=0;
  const out=devVarsFrom(example,()=>`rand${++n}xxxxxxxxxxxxxxxx`);
- assert.match(out,/^RATE_SALT=rand\d/m);assert.match(out,/^FEEDBACK_TOKEN_SECRET=rand\d/m);assert.match(out,/^LOCAL_ADMIN_TOKEN=rand\d/m);
+ assert.match(out,/^ADMIN_PASSWORD=rand\d/m);assert.match(out,/^LOCAL_ADMIN_TOKEN=rand\d/m);assert.match(out,/^# RATE_SALT=/m,'自動產生的秘密維持註解');
  assert.match(out,/^APP_ENV=development$/m);assert.match(out,/^SITE_URL=http:\/\/localhost:8787$/m);
  assert.doesNotMatch(out,/replace-with/);assert.match(out,/^# TURNSTILE_SITE_KEY=/m,'Turnstile 測試鍵維持註解');
- assert.equal(new Set(out.match(/rand\d+/g)).size,3,'每個秘密各自不同');
+ assert.equal(new Set(out.match(/rand\d+/g)).size,2,'每個秘密各自不同');
 });
 
 test('本機示範活動：場次在台灣時間的未來日期，可由 event-sql 規則產生',()=>{

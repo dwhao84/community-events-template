@@ -1,16 +1,18 @@
-# Secrets. The Deploy to Cloudflare button asks for these; for local development copy this file to .dev.vars.
-# Random string used to hash rate-limit keys (required in production; registration returns 503 without it).
-RATE_SALT=replace-with-a-long-random-string
-# At least 32 characters; signs one-time course feedback links.
-FEEDBACK_TOKEN_SECRET=replace-with-at-least-32-random-characters
-# The first organizer's email. While no admin exists, this Cloudflare Access user becomes the first admin.
+# Secrets. The Deploy to Cloudflare button asks for the uncommented ones; for local development copy this file to .dev.vars.
+# The first organizer's email: the admin sign-in name. While no admin exists, this person becomes the first admin.
 ADMIN_BOOTSTRAP_EMAIL=organizer@example.com
+# The first organizer's first sign-in password (at least 10 characters; this sample value is refused). The admin asks for a new one right after signing in;
+# to reset a forgotten first-admin password later, set a new value here (Cloudflare: Worker → Settings → Variables and Secrets).
+ADMIN_PASSWORD=replace-with-a-long-password
+# Optional: generated automatically and kept in the database when unset. Set them only to use your own values.
+# RATE_SALT=
+# FEEDBACK_TOKEN_SECRET=
 # Strongly recommended in production: Cloudflare Turnstile secret key (set TURNSTILE_SITE_KEY in wrangler.jsonc too).
 # Leave both unset to run without the bot check.
 # TURNSTILE_SECRET_KEY=
 # Optional: only needed when MAIL_MODE=resend.
-RESEND_API_KEY=
-RESEND_WEBHOOK_SECRET=
+# RESEND_API_KEY=
+# RESEND_WEBHOOK_SECRET=
 
 # Local development only (keep these out of production secrets).
 # APP_ENV=development
