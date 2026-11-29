@@ -31,8 +31,8 @@
 | 8 | 第一次部署（`npm run deploy:first`，含 9、10） | AI【需同意一次】 | 5–10 分鐘 |
 | 9 | 設定秘密 | 已由步驟 8 完成 | — |
 | 10 | 填入正式網址並重新部署 | 已由步驟 8 完成 | — |
-| 11 | 設定後台登入（Access） | 人，AI 接手 | 15 分鐘 |
-| 12 | 第一次登入後台 | 人 | 3 分鐘 |
+| 11 | 後台改用 Cloudflare Access（選用，預設用內建密碼登入） | 人，AI 接手 | 15 分鐘 |
+| 12 | 第一次登入後台（改成自己的密碼） | 人 | 3 分鐘 |
 | 13 | 報名防護（`npm run setup:turnstile`） | AI【需同意】，權限不足時人接手 | 5–10 分鐘 |
 | 14 | Email 通知（選用） | 人，AI 接手 | 20 分鐘以上 |
 | 15 | 網站分析（選用） | 人，AI 接手 | 30 分鐘 |
@@ -45,12 +45,14 @@
 
 | 範圍 | 包含步驟 | 大約時間 |
 | --- | --- | --- |
-| 必要流程 | 1–13、16、17 | 約 2 小時 15 分～3 小時 10 分 |
+| 必要流程 | 1–10、12、13、16、17 | 約 2 小時～2 小時 55 分 |
+| 加上 Cloudflare Access | 11 | 再加 15 分鐘 |
 | 加上 Email 通知 | 14 | 再加 20 分鐘以上 |
 | 加上網站分析 | 15 | 再加 30 分鐘 |
 | 全部做完 | 1–17 | 約 3～4 小時 |
 
-- **最花時間的是內容，不是技術設定。** 步驟 4（填社區內容）和步驟 16（個資告知、圖片、第一個活動）合計 50–100 分鐘。部署、秘密、登入保護等技術步驟交給 AI 的話，合計約 1 小時，大多是人在 Cloudflare 網頁上點選的時間。
+- **最花時間的是內容，不是技術設定。** 步驟 4（填社區內容）和步驟 16（個資告知、圖片、第一個活動）合計 50–100 分鐘。部署、秘密、第一次登入等技術步驟交給 AI 的話，合計不到 1 小時，大多是人在 Cloudflare 網頁上點選的時間。
+- **完全不想碰指令？** 用 README 的 Deploy to Cloudflare 按鈕：只填管理員 Email 與第一次登入的密碼就會部署完成，社區名稱、標語、連結等在後台「網站基本資料」修改，不用改檔案。
 - **想先上線再慢慢改？** 請 AI 用 `first-launch` 的「快速開站模式」：只問社區／網站名稱、Worker 名稱、管理員 Email，其他先用預設，上線後在後台改。
 - **事先準備好可以更快。** 社區名稱、身分選項、介紹文字已經想好，圖片與個資告知文字已備妥、電腦已有 Node.js 時，大約 1 個半小時就能上線。準備清單見 [`manual-handoffs.md`](manual-handoffs.md#開始前請準備)。
 - **另外有等待時間，不必一直守著。** 自訂網域把 nameserver 改到 Cloudflare，以及 Resend 寄件網域的 DNS 驗證，各需要幾分鐘到幾小時。要用自訂網域或寄 Email 的話，建議分兩次完成：第一次先用免費的 `workers.dev` 網址把網站架起來，等 DNS 生效後再接上網域與 Email。
@@ -70,7 +72,7 @@
   cd <資料夾名稱>
   ```
 
-- **用 Deploy to Cloudflare 按鈕**：按 README 上的按鈕，由 Cloudflare 幫你建立 repo、資料庫與圖片空間並部署。這條路的步驟 6–9 改在網頁上完成；之後在新 repo 裡修改並 push，網站就會自動更新。細節見 [`manual-handoffs.md` A4](manual-handoffs.md#a4-github看部署方式)。
+- **用 Deploy to Cloudflare 按鈕**：按 README 上的按鈕，由 Cloudflare 幫你建立 repo、資料庫與圖片空間並部署。這條路的步驟 6–10 改在網頁上完成（表單只問管理員 Email 與第一次登入的密碼），接著直接做步驟 12；社區內容在後台「網站基本資料」修改，不必改檔案。要改程式時，在新 repo 裡修改並 push，網站就會自動更新。細節見 [`manual-handoffs.md` A4](manual-handoffs.md#a4-github看部署方式)。
 
 **做完應該看到**：資料夾裡有 `README.md`、`src/`、`public/`、`scripts/`。
 
@@ -128,6 +130,8 @@ npm run check
    npm run check
    ```
 
+這裡寫入的是網站的**預設值**。上線後主辦方可以在後台「網站基本資料」直接修改（儲存後立即套用，以後台為準），不必再改檔案或重新部署。
+
 **做完應該看到**：檢查通過。詳細說明見 [`manual-handoffs.md` A1](manual-handoffs.md#a1-填社區內容做決定)。
 
 ## 步驟 5：在自己電腦上預覽
@@ -144,7 +148,7 @@ npm run check
 
 2. 【人】用瀏覽器打開：
    - 首頁：<http://localhost:8787>
-   - 後台：<http://localhost:8787/admin/>，在登入畫面輸入 `.dev.vars` 裡的 `LOCAL_ADMIN_TOKEN`（自己打開檔案複製，不要貼進對話）。
+   - 後台：<http://localhost:8787/admin/>，在登入畫面展開「本機開發」，輸入 `.dev.vars` 裡的 `LOCAL_ADMIN_TOKEN`（自己打開檔案複製，不要貼進對話）。
 
 3. 【人】確認名稱與文字正確。示範活動可以在本機後台修改或刪除；不加 `--with-sample` 則本機資料庫一開始沒有活動。
 
@@ -231,35 +235,34 @@ npm run check
    npm run deploy:first -- --yes --admin-email <管理員 Email>
    ```
 
-   依序完成：上傳網站並自動建立資料庫與圖片空間 → 建立資料表 → 步驟 9 的秘密 → 步驟 10 的網址回填與重新部署 → 安全標頭檢查。秘密由電腦隨機產生、直接傳給 Cloudflare，**不會顯示在畫面上**。
+   依序完成：上傳網站並自動建立資料庫與圖片空間 → 建立資料表 → 步驟 9 的秘密 → 步驟 10 的網址回填與重新部署 → 安全標頭檢查。第一次登入的密碼（`ADMIN_PASSWORD`）由電腦隨機產生、直接傳給 Cloudflare，**不會顯示在畫面上**，只另存一份在你電腦的 `.local/first-admin-password.txt`（不會提交）。
 
 **做完應該看到**：最後顯示「✔ 第一次部署完成」、網站網址（例如 `https://happy-events.<子網域>.workers.dev`）與版本 ID，四項檢查都是 ✔。紀錄寫在 `.local/deploy-log.md`。`wrangler.jsonc` 的 `SITE_URL` 已被填入，記得 commit。
 
-此時網站已經上線，但後台還不能登入、也還不能開放報名，這是正常的。
+此時網站已經上線，可以直接做步驟 12 登入後台；還不能開放報名是正常的（要先完成步驟 16 的營運設定）。
 
 ## 步驟 9：設定秘密
 
-**誰做**：【AI】【需同意】【秘密】——用 `deploy:first` 時已完成，跳到步驟 11。
+**誰做**：【AI】【需同意】【秘密】——用 `deploy:first` 時已完成，跳到步驟 12。
 
-`deploy:first` 會設定 `RATE_SALT`、`FEEDBACK_TOKEN_SECRET`（已存在就不改）與 `ADMIN_BOOTSTRAP_EMAIL`（必須和步驟 11 允許登入的 Email 相同）。確認（只顯示名稱）：
+`deploy:first` 會設定 `ADMIN_BOOTSTRAP_EMAIL`（第一位管理員的 Email）與 `ADMIN_PASSWORD`（第一次登入的密碼，隨機產生，已存在就不改；只存到 `.local/first-admin-password.txt`）。`RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 不用設：沒有設定時，網站會自動產生並存在資料庫。確認（只顯示名稱）：
 
 ```sh
 npx wrangler secret list
 ```
 
-手動做法：
+手動做法（密碼請【人】自己輸入，AI 不得產生後印出或貼進對話）：
 
 ```sh
-node -e "console.log(crypto.randomUUID()+crypto.randomUUID())" | npx wrangler secret put RATE_SALT
-node -e "console.log(crypto.randomUUID()+crypto.randomUUID())" | npx wrangler secret put FEEDBACK_TOKEN_SECRET
 printf '%s' '<管理員 Email>' | npx wrangler secret put ADMIN_BOOTSTRAP_EMAIL
+npx wrangler secret put ADMIN_PASSWORD   # 【人】在提示時輸入至少 10 個字元的密碼
 ```
 
 ## 步驟 10：填入正式網址並重新部署
 
 **誰做**：【AI】【需同意】——用 `deploy:first` 時已完成。
 
-`SITE_URL` 是信件連結、行事曆與課程回饋需要的網址，結尾不加 `/`。改用自訂網域時，把 `wrangler.jsonc` 的 `"SITE_URL"` 改成 `https://<你的網域>`，執行 `npm run deploy`，再確認：
+`SITE_URL` 是信件連結、行事曆與課程回饋需要的網址，結尾不加 `/`。沒填時，網站會用管理員登入後台時的網址；用自訂網域時仍建議填入。改用自訂網域時，把 `wrangler.jsonc` 的 `"SITE_URL"` 改成 `https://<你的網域>`，執行 `npm run deploy`，再確認：
 
 ```sh
 curl -sI https://<你的網址> | grep -iE "^HTTP|content-security-policy"
@@ -268,6 +271,8 @@ curl -sI https://<你的網址> | grep -iE "^HTTP|content-security-policy"
 **做完應該看到**：`HTTP/2 200`，以及一行 `content-security-policy`。
 
 ## 步驟 11：設定後台登入（Cloudflare Access）
+
+**選用**。後台預設用內建的 Email ＋ 密碼登入，不做這一步也能使用，直接跳到步驟 12。想改用 Cloudflare Access（登入時寄驗證碼到信箱）時才做；設定後網站密碼登入會停用，新增管理員也要另外在 Access 政策加 Email。
 
 **誰做**：【人】在 Cloudflare 儀表板操作，【AI】接手設定
 
@@ -296,9 +301,13 @@ curl -sI https://<你的網址> | grep -iE "^HTTP|content-security-policy"
 
 **誰做**：【人】
 
-1. 用步驟 9 的管理員 Email，打開 `https://<你的網址>/admin/`。
-2. 輸入信箱收到的驗證碼。
-3. 看到後台選單就成功了。系統還沒有任何管理員時，這個 Email 會自動取得全部權限。
+1. 打開 `https://<你的網址>/admin/`，輸入管理員 Email 與第一次登入的密碼：
+   - 用 `deploy:first` 部署：【人】自己打開 `.local/first-admin-password.txt` 複製密碼（**不要貼進對話**）。
+   - 用 Deploy 按鈕：部署表單裡填的 `ADMIN_PASSWORD`。
+2. 畫面出現「請設定新密碼」，改成只有自己知道的密碼（至少 10 個字元）。改好前其他功能不能用。
+3. 看到後台選單就成功了。系統還沒有任何管理員時，這個 Email 會自動取得全部權限。用 `deploy:first` 的話，改好密碼後可以刪掉 `.local/first-admin-password.txt`。
+
+有做步驟 11（Cloudflare Access）時，第 1、2 步改成：用管理員 Email 收驗證碼登入，不需要密碼。
 
 （選用）【AI】【需同意】確認權限已建立（唯讀查詢）：
 
@@ -306,7 +315,7 @@ curl -sI https://<你的網址> | grep -iE "^HTTP|content-security-policy"
 npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM admin_permissions"
 ```
 
-**做完應該看到**：`modules` 是 `8`。看到「尚未授予管理權限」時，見 [`manual-handoffs.md` C2](manual-handoffs.md#c2-第一次登入後台)。
+**做完應該看到**：`modules` 是 `8`。看到「尚未授予管理權限」或「Email 或密碼錯誤」時，見 [`manual-handoffs.md` C2](manual-handoffs.md#c2-第一次登入後台)。
 
 ## 步驟 13：報名防護（Cloudflare Turnstile）
 
@@ -383,11 +392,12 @@ npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM a
 
 在 `https://<你的網址>/admin/` 依序完成：
 
-1. **營運設定**：貼上正式的個資告知與參與聲明（不能含「【草稿」字樣），換一個新的版本號，勾選「可允許場次開放報名」。見 [`manual-handoffs.md` E1](manual-handoffs.md#e1-個資告知與營運開關)。
-2. **網站外觀**：選配色，上傳正方形網站圖示（512×512 以上）。
-3. **關於我們頁面**：調整介紹內容。
-4. **活動與場次 → ＋ 新增活動**：建立第一個活動（也可以請 AI 用 `manage-events` skill 建立）。
-5. **首頁 Banner**：上傳海報（1920×640 或 1920×1080），填替代文字，連到活動。
+1. **網站基本資料**：確認社區名稱、網站名稱、標語、首頁文字、社區連結、參加者身分選項與信件署名（用 Deploy 按鈕部署的話，這裡是第一次填）。
+2. **營運設定**：貼上正式的個資告知與參與聲明（不能含「【草稿」字樣），換一個新的版本號，勾選「可允許場次開放報名」。見 [`manual-handoffs.md` E1](manual-handoffs.md#e1-個資告知與營運開關)。
+3. **網站外觀**：選配色，上傳正方形網站圖示（512×512 以上）。
+4. **關於我們頁面**：調整介紹內容。
+5. **活動與場次 → ＋ 新增活動**：建立第一個活動（也可以請 AI 用 `manage-events` skill 建立）。
+6. **首頁 Banner**：上傳海報（1920×640 或 1920×1080），填替代文字，連到活動。
 
 圖片尺寸見 [`costs-and-images.md`](costs-and-images.md)。
 
@@ -411,7 +421,7 @@ npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM a
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://<你的網址>/admin/
    ```
 
-   前兩個應為 `200`；最後一個應導向 Access 登入頁。
+   三個都應為 `200`（`/admin/` 會顯示登入畫面；有設定 Cloudflare Access 時則導向 Access 登入頁）。
 
 3. 【人】用手機打開首頁：看主視覺與活動卡片，打開報名表確認欄位與個資說明（**不要送出**），按「加入行事曆」確認能下載。
 
@@ -429,8 +439,9 @@ npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM a
 | 看即時記錄（排查錯誤） | `npx wrangler tail` | AI |
 | 備份資料庫 | `npx wrangler d1 export DB --remote --output .local/backup-<日期>.sql` | AI【需同意】 |
 | 列出已設定的秘密名稱 | `npx wrangler secret list` | AI |
-| 更換秘密 | `npx wrangler secret put <名稱>` | 自動產生的由 AI【需同意】；第三方秘密由人輸入 |
-| 新增管理員 | 先在 Access 加 Email（人），再 `npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VALUES ('<email>','<模組>')"` | 人＋AI【需同意】 |
+| 更換秘密 | `npx wrangler secret put <名稱>` | 第三方秘密與密碼由人輸入 |
+| 新增管理員 | 後台「營運設定 → 管理員」新增，把只顯示一次的臨時密碼交給對方（用 Access 的網站另外在 Access 政策加 Email） | 人 |
+| 管理員忘記密碼 | 其他管理員：在「營運設定 → 管理員」按「重設密碼」；第一位管理員：在 Cloudflare 把 `ADMIN_PASSWORD` 改成新值後登入 | 人 |
 | 檢查設定檔格式 | `npm run config:check` | AI |
 | 本機預覽（第一次或資料庫重建後） | `npm run setup:local`（加 `-- --with-sample` 匯入示範活動）；之後只要 `npm run dev` | AI |
 | 本機完整流程測試 | `TEST_ADMIN_TOKEN=<權杖> node tests/integration.mjs`（需開著 `npm run dev`） | AI |
@@ -447,13 +458,16 @@ npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM a
 | --- | --- | --- |
 | `npm run check` 失敗，提到 sqlite3 | 沒裝 sqlite3 | 回到步驟 2 |
 | 部署時提到 R2 | R2 尚未啟用 | 儀表板 → R2 啟用後重新部署 |
-| 後台顯示「管理登入尚未設定」 | `ACCESS_TEAM_DOMAIN` 或 `ACCESS_AUD` 沒填 | 回到步驟 11 |
+| 後台登入畫面顯示「還沒有設定第一位管理員」 | 沒有 `ADMIN_BOOTSTRAP_EMAIL` 或 `ADMIN_PASSWORD` 秘密，或密碼不到 10 個字元 | 回到步驟 9（Deploy 按鈕：在 Worker 的 Settings → Variables and Secrets 加上） |
+| 登入時顯示「Email 或密碼錯誤」 | Email 或密碼打錯；或已經改過密碼（原本的 `ADMIN_PASSWORD` 會失效）；或沒改掉範例密碼 | 確認 Email 拼字；用改過的新密碼登入；忘記了見下一列 |
+| 忘記密碼 | — | 其他管理員：請管理員在「營運設定 → 管理員」重設；第一位管理員：在 Cloudflare 把 `ADMIN_PASSWORD` 改成**新的**值，用它登入後再設定新密碼 |
+| 後台顯示「管理登入尚未設定」 | 只填了 `ACCESS_TEAM_DOMAIN` 或 `ACCESS_AUD` 其中一個 | 回到步驟 11 兩個都填；不用 Access 就兩個都清空 |
 | 後台顯示「請透過管理登入重新驗證身分」 | Access 沒有保護到該路徑，或 AUD 填錯 | 確認 Access 應用程式包含 `admin` 與 `api/admin`，AUD 與儀表板一致 |
-| 後台顯示「尚未授予管理權限」 | 登入的 Email 和 `ADMIN_BOOTSTRAP_EMAIL` 不同，或已有其他管理員 | 確認 Email 拼字；請現有管理員依速查表新增權限 |
-| 報名時顯示「報名服務尚未設定」 | 沒設 `RATE_SALT` | 回到步驟 9 |
+| 後台顯示「尚未授予管理權限」 | 登入的 Email 和 `ADMIN_BOOTSTRAP_EMAIL` 不同，或已有其他管理員 | 確認 Email 拼字；請現有管理員在「營運設定 → 管理員」新增你 |
+| 報名時顯示「報名服務尚未設定」 | 遠端資料庫 migration 還沒套用（自動產生的保護秘密存不進資料庫） | 執行 `npm run deploy`（部署後會套用 migration），或 `npx wrangler d1 migrations apply DB --remote`【需同意】 |
 | 報名時顯示「報名防護設定不完整」 | Turnstile 只設了 Site Key 或 Secret Key 其中一個 | 回到步驟 13，兩個都要設 |
 | 場次無法開放報名 | 營運設定未完成，或場次缺地點、費用、名額、聯絡方式 | 回到步驟 16 |
 | 住戶沒收到信 | `MAIL_MODE` 未設為 `resend`，或寄件網域未驗證 | 回到步驟 14；在後台通知中心查看寄送紀錄 |
-| 課程回饋無法寄送 | `SITE_URL` 未填，或未設定 Email | 回到步驟 10、14 |
+| 課程回饋無法寄送 | `SITE_URL` 未填且管理員還沒從正式網址登入過，或未設定 Email | 用正式網址登入一次後台，或回到步驟 10；再看步驟 14 |
 
 更多規範見 [`AGENTS.md`](../AGENTS.md)；完整的人工介接說明見 [`manual-handoffs.md`](manual-handoffs.md)。

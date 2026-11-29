@@ -42,8 +42,8 @@
 | R2 | 存照片、Banner 等圖片的空間。 |
 | wrangler | AI 用來部署與管理 Cloudflare 的指令工具。 |
 | 部署 | 把改好的程式放上網路，讓大家看到。 |
-| 後台 | 網站的管理頁 `<你的網址>/admin/`，用來建活動、看報名名單。 |
-| Cloudflare Access | 保護後台的登入關卡。只有你允許的 Email 能進入，登入時會寄驗證碼到信箱。 |
+| 後台 | 網站的管理頁 `<你的網址>/admin/`，用來建活動、看報名名單。用管理員 Email 和密碼登入。 |
+| Cloudflare Access | 選用的後台登入方式。只有你允許的 Email 能進入，登入時會寄驗證碼到信箱；設定後取代網站內建的密碼登入。 |
 | Turnstile | Cloudflare 的「確認您是真人」小方框，防止有人用程式灌假報名。 |
 | Resend | 寄 Email 通知的服務（報名收件、名額確認、行前提醒）。 |
 | GA4 | Google Analytics 4，網站流量分析，選用。 |
@@ -57,7 +57,7 @@
 
 主辦方先把下列東西準備好，整個流程會順很多：
 
-- [ ] **一個能收信的管理員 Email**：登入後台時會寄驗證碼到這裡，第一次登入時要能立刻收信。
+- [ ] **一個管理員 Email**：登入後台的帳號。用 Deploy 按鈕部署時，另外想好一組第一次登入的密碼（至少 10 個字元，登入後會要求改掉）。改用 Cloudflare Access 的話，這個信箱要能立刻收驗證碼。
 - [ ] **Cloudflare 帳號**（沒有的話，流程中會帶你註冊，免費）。第一次啟用 R2 圖片儲存時，Cloudflare 可能要求**綁定信用卡等付款方式**；在免費額度內不會收費。
 - [ ] **電腦的系統管理權限**：如果需要安裝 Node.js 等軟體。
 - [ ] **社區內容**：想好社區名稱、網站名稱、參加者身分選項、關於我們的介紹與聯絡方式。不用填檔案，AI 會一題一題問你。
@@ -82,14 +82,14 @@
 | — | B1 | 同意每次對外動作 | 必要 | 每次幾秒 | 部署、修改正式資料 |
 | 5 | B2 | 自訂網域 | 選用（建議） | 10 分鐘＋等待生效 | 後台保護較完整 |
 | 6 | B3 | 指定第一位管理員 Email | 必要 | 1 分鐘 | 第一次登入 |
-| 7 | C1 | 後台登入保護（Access） | 必要 | 15 分鐘 | 整個後台 |
-| 8 | C2 | 第一次登入後台 | 必要 | 3 分鐘 | 後台操作 |
-| 9 | C3 | 報名防護（Turnstile） | 強烈建議 | 10 分鐘 | 防灌報名、防濫發信 |
-| 10 | E1 | 個資告知與營運開關 | 必要 | 15–30 分鐘 | 開放報名 |
-| 11 | E2 | 外觀、關於我們、Banner | 建議 | 20–40 分鐘 | 首頁內容 |
-| 12 | D1 | Email 通知（Resend） | 選用 | 20 分鐘＋等待 DNS | 所有通知信、課程回饋 |
-| 13 | D2 | 網站分析（GA4） | 選用 | 30 分鐘 | 流量分析 |
-| 14 | E3 | 上線前檢查 | 必要 | 10 分鐘 | 對外宣布 |
+| 7 | C2 | 第一次登入後台（改成自己的密碼） | 必要 | 3 分鐘 | 後台操作 |
+| — | C1 | 後台改用 Cloudflare Access | 選用 | 15 分鐘 | 想用信箱驗證碼登入時才需要 |
+| 8 | C3 | 報名防護（Turnstile） | 強烈建議 | 10 分鐘 | 防灌報名、防濫發信 |
+| 9 | E1 | 個資告知與營運開關 | 必要 | 15–30 分鐘 | 開放報名 |
+| 10 | E2 | 網站基本資料、外觀、關於我們、Banner | 建議 | 20–40 分鐘 | 首頁內容 |
+| 11 | D1 | Email 通知（Resend） | 選用 | 20 分鐘＋等待 DNS | 所有通知信、課程回饋 |
+| 12 | D2 | 網站分析（GA4） | 選用 | 30 分鐘 | 流量分析 |
+| 13 | E3 | 上線前檢查 | 必要 | 10 分鐘 | 對外宣布 |
 | — | C4 | 新增其他管理員 | 需要時 | 5 分鐘 | 多人管理 |
 | — | F | 日常營運判斷 | 持續 | — | 見 F 節 |
 | — | G | 維護、備份、出狀況時 | 需要時 | — | 見 G 節 |
@@ -104,12 +104,13 @@
 2. **一次只交一件事。** 用繁體中文白話說明，給完整的網頁路徑（例如「Cloudflare 儀表板 → Turnstile → Add widget」）、要填什麼、做完要回報什麼。說明時引用本文件的編號，方便人對照。
 3. **等回覆再繼續。** 不要猜人在儀表板上做了什麼；拿到回報後，用「完成的樣子」裡的方法確認。
 4. **秘密不經過對話。**
-   - AI 自己產生的秘密（`RATE_SALT`、`FEEDBACK_TOKEN_SECRET`）：用管線直接傳給 `wrangler secret put`，不要印出來。
+   - `RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 不用設定：網站會自動產生並存在資料庫。
+   - 第一次登入的密碼（`ADMIN_PASSWORD`）：`npm run deploy:first` 隨機產生，直接傳給 `wrangler secret put`，只存到 `.local/first-admin-password.txt`。**AI 不得讀取、印出或在對話中念出這個檔案的內容**，請人自己打開。人想自己定密碼時，請他自己執行 `npx wrangler secret put ADMIN_PASSWORD`。
    - 第三方產生的秘密（`TURNSTILE_SECRET_KEY`、`RESEND_API_KEY`、`RESEND_WEBHOOK_SECRET`）：**請人自己在終端機執行** `npx wrangler secret put <名稱>` 再貼上。在 Claude Code 裡，可以請對方在輸入框打 `! npx wrangler secret put <名稱>`。**絕不請人把秘密貼進對話。**
    - 公開值（Turnstile Site Key、Access AUD、團隊網域、GA4 衡量 ID）可以在對話中拿，由 AI 寫進 `wrangler.jsonc`。
 5. **對外動作每次都要同意。** 部署、遠端 migration、寫入正式 D1、`wrangler secret put`、`git push`、建立或刪除雲端資源，都要先說明影響並等同意。上一次的同意不適用於下一次。
    - 有腳本的階段（第一次部署 `npm run deploy:first`、報名防護 `npm run setup:turnstile`）可以**一次同意整個階段**：先用 `--plan` 列出全部項目原樣給人看，同意後才加 `--yes` 執行。清單以外的事要另外問。
-6. **AI 進不了後台。** 正式站的 `/admin/` 和 `/api/admin/` 由 Cloudflare Access 保護，AI 沒有登入憑證，**不得嘗試繞過**。只能在後台做的事一律交給人。活動與場次可以改用 `manage-events`、`update-sessions` skill，經同意後寫入 D1。
+6. **AI 進不了後台。** 正式站的 `/admin/` 和 `/api/admin/` 需要管理員登入（網站密碼，或選用的 Cloudflare Access），AI 沒有也不得取得登入憑證，**不得嘗試繞過**。只能在後台做的事一律交給人。活動與場次可以改用 `manage-events`、`update-sessions` skill，經同意後寫入 D1。
 7. **不在正式站測試。** 不送測試報名、不寄測試通知給住戶。功能測試一律在本機 `npm run dev` 進行。
 8. **記錄進度。** 把每一項的狀態記在 `.local/handoff-status.md`（`.local/` 不會被提交），狀態分為：未開始／等待人／已完成並確認／人說完成但尚未確認／使用者決定略過。不得記錄秘密值或個資。
 9. **回報要誠實。** 「已部署並確認」和「人說做好了但還沒確認」要分開說；沒驗證過的不能說已完成。
@@ -218,7 +219,7 @@
 
 ### B2. 自訂網域（選用，建議）
 
-> 用自己的網址（例如 `events.example.org`）取代免費網址。也比較容易設定後台保護（C1）。
+> 用自己的網址（例如 `events.example.org`）取代免費網址。之後若要改用 Cloudflare Access（C1）也比較容易設定。
 
 - **必要性**：選用，建議｜**大約時間**：10 分鐘，加上等待生效（幾分鐘到幾小時）
 
@@ -234,7 +235,7 @@
 
 **完成的樣子**：用瀏覽器打開新網址看得到網站。AI 用 `curl -sI https://<網域>` 確認回 200，且有 `Content-Security-Policy` 標頭。
 
-**沒做的話**：網站可以先用 `https://<名稱>.<子網域>.workers.dev`，但後台保護可能無法只套用在特定路徑上（見 C1）。
+**沒做的話**：網站可以先用 `https://<名稱>.<子網域>.workers.dev`，後台照常用網站密碼登入；只是若要改用 Cloudflare Access（C1），可能無法只套用在特定路徑上。
 
 ### B3. 指定第一位管理員 Email
 
@@ -244,14 +245,15 @@
 
 #### 你要做
 
-- 告訴 AI 第一位管理員的 Email。**必須和 C1 允許登入的 Email 相同。**
+- 告訴 AI 第一位管理員的 Email（之後登入後台的帳號）。有做 C1（Cloudflare Access）時，必須和 Access 允許登入的 Email 相同。
 
 #### AI 會做（經同意；不需要你輸入任何值）
 
-- 第一次部署時執行 `npm run deploy:first -- --admin-email <管理員 Email>`，它會連同隨機產生的 `RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 一起寫入秘密，不會顯示在畫面上。
+- 第一次部署時執行 `npm run deploy:first -- --admin-email <管理員 Email>`，它會寫入 `ADMIN_BOOTSTRAP_EMAIL`，並隨機產生第一次登入的密碼 `ADMIN_PASSWORD`（已存在就不改）。密碼不會顯示在畫面上，只存到你電腦的 `.local/first-admin-password.txt`（不會提交），C2 時由你自己打開。
+- 用 Deploy 按鈕部署時，這兩個值是你在部署表單自己填的，AI 不用做。
 - 不用腳本時，手動做法見 [`setup-guide.md` 步驟 9](setup-guide.md#步驟-9設定秘密)。
 
-**完成的樣子**：`npx wrangler secret list` 列出這三個名稱。這個指令只顯示名稱，不會顯示值。
+**完成的樣子**：`npx wrangler secret list` 列出 `ADMIN_BOOTSTRAP_EMAIL` 與 `ADMIN_PASSWORD`。這個指令只顯示名稱，不會顯示值。
 
 ---
 
@@ -259,9 +261,9 @@
 
 ### C1. 後台登入保護（Cloudflare Access）
 
-> 沒有這一步，後台完全無法使用。設定好之後，只有你允許的 Email 能進後台，登入時會寄驗證碼到信箱。
+> **選用。** 後台預設用網站內建的 Email ＋ 密碼登入，不做這一步也能使用（直接做 C2）。想改成「只有你允許的 Email 能進後台，登入時寄驗證碼到信箱」時再做；設定後網站密碼登入會停用，新增管理員也要另外在 Access 政策加 Email。
 
-- **必要性**：必要｜**大約時間**：15 分鐘
+- **必要性**：選用｜**大約時間**：15 分鐘
 
 #### 你要做（AI 會一步一步帶，每做完一步回報一次）
 
@@ -281,21 +283,26 @@
 
 - 打開 `<網址>/admin/` 會跳到 Cloudflare 的登入頁。
 - AI 用 `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <SITE_URL>/admin/` 確認會被導向 `*.cloudflareaccess.com`。
-- 如果 `<SITE_URL>/api/admin/me` 直接回 401 JSON，表示 Access 沒有保護到這條路徑；回 503「管理登入尚未設定」表示 `ACCESS_*` 沒填或格式錯誤。
+- 如果 `<SITE_URL>/api/admin/me` 直接回 401 JSON，表示 Access 沒有保護到這條路徑；回 503「管理登入尚未設定」表示 `ACCESS_*` 只填了一個或格式錯誤。
 
-**沒做的話**：後台打不開，不能對外宣布上線。
+**沒做的話**：後台照常用網站密碼登入。
 
 ### C2. 第一次登入後台
 
-> 驗證碼寄到管理員信箱，只有你收得到。
+> 用管理員 Email 和第一次登入的密碼進後台，馬上改成只有你知道的密碼。
 
 - **必要性**：必要｜**大約時間**：3 分鐘
 
 #### 你要做
 
-1. 用 B3 指定的 Email 打開 `<網址>/admin/`。
-2. 輸入信箱收到的驗證碼。
-3. 看到後台選單就成功了；告訴 AI 結果。
+1. 找到第一次登入的密碼：
+   - AI 用 `npm run deploy:first` 部署的：**自己**打開專案資料夾裡的 `.local/first-admin-password.txt`。不要把密碼貼進對話。
+   - 用 Deploy 按鈕部署的：你在部署表單填的 `ADMIN_PASSWORD`。
+2. 打開 `<網址>/admin/`，輸入 B3 指定的 Email 和這組密碼。
+3. 畫面出現「請設定新密碼」，改成只有你知道的密碼（至少 10 個字元）。改好之前其他功能都不能用。
+4. 看到後台選單就成功了；告訴 AI 結果（不用告訴它密碼）。改好密碼後可以刪掉 `.local/first-admin-password.txt`。
+
+有做 C1（Cloudflare Access）時，第 1–3 步改成：用 B3 的 Email 打開 `<網址>/admin/`，輸入信箱收到的驗證碼。
 
 #### AI 會做
 
@@ -307,7 +314,13 @@
 
 **完成的樣子**：你看得到後台全部選單，AI 確認有 8 個模組。
 
+**看到「Email 或密碼錯誤」時**：確認 Email 拼字和 B3 相同。改過密碼後，原本的 `ADMIN_PASSWORD` 就失效，要用你自己改的新密碼。表單裡的範例密碼也不能登入。
+
+**看到「還沒有設定第一位管理員」時**：`ADMIN_BOOTSTRAP_EMAIL` 或 `ADMIN_PASSWORD` 還沒設定，或密碼不到 10 個字元。回到 B3；用 Deploy 按鈕部署的，到 Cloudflare 儀表板 → Workers → 你的 Worker → **Settings → Variables and Secrets** 加上。
+
 **看到「尚未授予管理權限」時**：通常是 Email 拼字和 B3 不同，或系統裡已經有其他管理員。告訴 AI，請它幫你比對。
+
+**忘記密碼時**：第一位管理員到 Cloudflare 儀表板 → Workers → 你的 Worker → **Settings → Variables and Secrets**，把 `ADMIN_PASSWORD` 改成一組**新的**值（要和以前用過的不同），用它登入後再設定新密碼。其他管理員請有 `admins` 權限的管理員在「營運設定 → 管理員」按「重設密碼」。
 
 ### C3. 報名防護（Cloudflare Turnstile）
 
@@ -346,14 +359,13 @@ AI 會先執行 `npm run setup:turnstile -- --plan` 給你看清單，你同意�
 
 ### C4. 新增其他管理員
 
-> 後台目前沒有新增管理員的畫面，要分兩步做。
+> 在後台「營運設定 → 管理員」新增，不需要指令。
 
 - **必要性**：需要時｜**大約時間**：5 分鐘
 
 #### 你要做
 
-1. Zero Trust → **Access → Applications** → 你的應用程式 → **Policy**，在 Emails 加入新管理員的 Email，讓對方能登入。
-2. 告訴 AI 要給對方哪些權限：
+1. 後台 → **營運設定 → 管理員** → 新增管理員：填對方的 Email，勾選要給的權限：
 
    | 權限名稱 | 可以用的功能 |
    | --- | --- |
@@ -364,15 +376,18 @@ AI 會先執行 `npm run setup:turnstile -- --plan` 給你看清單，你同意�
    | `notifications` | 通知中心 |
    | `export` | 匯出 CSV |
    | `feedback` | 課程回饋 |
-   | `admins` | 營運設定、網站外觀、管理員 |
+   | `admins` | 營運設定、網站基本資料、網站外觀、管理員 |
 
    **請注意**：有 `registrations` 或 `notifications` 權限，就能看到報名者的完整個資。單獨拿掉 `export` 並不會限制個資存取。
 
-#### AI 會做（經同意）
+2. 畫面會顯示一組**只出現一次**的臨時密碼，當面或用私訊交給對方（不要貼進和 AI 的對話）。對方第一次登入時要改成自己的密碼。
+3. 同一區也可以修改權限、「重設密碼」（產生新的臨時密碼），或「移除管理員」（對方會立刻被登出）。
 
-```sh
-npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VALUES ('<email>','events'),('<email>','checkin')"
-```
+有做 C1（Cloudflare Access）時：另外到 Zero Trust → **Access → Applications** → 你的應用程式 → **Policy**，在 Emails 加入對方的 Email；對方用驗證碼登入，不需要臨時密碼。
+
+#### AI 會做
+
+- 說明各權限的差異，提醒只給需要的權限（例如只負責報到的志工給 `checkin` 就好）。AI 進不了後台，不會代你新增。
 
 **完成的樣子**：新管理員登入 `/admin/` 後，只看到被授權的選單。
 
@@ -468,11 +483,12 @@ npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VAL
 
 #### 你要做（後台）
 
-1. **網站外觀**：選配色，上傳正方形網站圖示（512×512 以上）。
-2. **關於我們頁面**：貼上或調整 AI 起草的內容。
+1. **網站基本資料**：確認社區名稱、網站名稱、標語、首頁文字、社區連結、參加者身分選項與信件署名，儲存後全站立即套用（用 Deploy 按鈕部署的話，這裡是第一次填）。
+2. **網站外觀**：選配色，上傳正方形網站圖示（512×512 以上）。
+3. **關於我們頁面**：貼上或調整 AI 起草的內容。
    - **自訂頁面**（選用）：想多一個分頁放社區公約、垃圾清運、交通資訊等，在後台「自訂頁面」填頁面名稱（就是選單上的分頁名稱）、編排內容，勾選「在網站選單顯示這個分頁」後儲存，立即生效。
-3. **活動與場次**：在活動編輯畫面上傳封面（建議 1600×900）。
-4. **首頁 Banner**：上傳海報（建議 1920×640 或 1920×1080），填替代文字（一句話描述圖片內容），連到活動。
+4. **活動與場次**：在活動編輯畫面上傳封面（建議 1600×900）。
+5. **首頁 Banner**：上傳海報（建議 1920×640 或 1920×1080），填替代文字（一句話描述圖片內容），連到活動。
 
 #### AI 會做
 
@@ -498,7 +514,7 @@ npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VAL
 
 - `curl -sI <SITE_URL>`：確認有 `Content-Security-Policy`、`Strict-Transport-Security`、`X-Content-Type-Options`。
 - 確認 `/api/public`、`/site-config.json`、一張公開圖片、`/api/sessions/<id>/form` 都正常回應。
-- 確認 `/admin/` 會被導向 Access 登入頁。
+- 確認 `/admin/` 顯示登入畫面（有做 C1 時，會被導向 Access 登入頁）。
 
 #### AI 的回報格式
 
@@ -535,8 +551,8 @@ npx wrangler d1 execute DB --remote --command "INSERT INTO admin_permissions VAL
 | 程式更新需要修改資料庫結構 | 同意，並接受短暫影響 | 先說明影響哪些資料；備份（`npx wrangler d1 export DB --remote --output .local/backup-<日期>.sql`，備份檔不得提交）；記錄目前版本後再套用 |
 | 部署後網站出問題 | 同意退回上一版 | 用記錄的版本執行 `npx wrangler rollback <版本>`；並說明退回程式**不會**還原資料庫、圖片或已寄出的信 |
 | 想備份照片 | 決定備份位置與頻率 | 說明資料庫備份不包含 R2 圖片，提供備份方法 |
-| 更換秘密 | 同意，並了解影響 | `RATE_SALT` 可以隨時換。`FEEDBACK_TOKEN_SECRET` 換了之後，已寄出的回饋連結仍可使用；之後若再寄提醒，新信會換新連結，舊連結隨之失效 |
+| 更換秘密 | 同意，並了解影響；密碼類的值自己輸入 | `RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 平常由網站自動產生並存在資料庫，不需要更換；若改設成秘密，`RATE_SALT` 可以隨時換，`FEEDBACK_TOKEN_SECRET` 換了之後，已寄出的回饋連結仍可使用，之後再寄提醒時新信會換新連結、舊連結隨之失效。`ADMIN_PASSWORD` 只在第一位管理員忘記密碼時換（見 C2） |
 | 正式網址確定、HTTPS 穩定之後 | 確認網址不會再換 | 把 `src/worker.js` 的 `Strict-Transport-Security` 從 1 天（`max-age=86400`）調高，依一般流程檢查與部署 |
 | 擔心費用 | 在 Cloudflare 儀表板設定帳單通知，決定是否升級方案 | 依 README「費用」估算用量 |
-| 管理員離職 | 從 Access 政策移除對方 Email | 經同意刪除對方的權限資料；確認至少保留一位有 `admins` 權限的管理員 |
+| 管理員離職 | 後台「營運設定 → 管理員」按「移除管理員」（對方立刻被登出）；有做 C1 的，另外從 Access 政策移除對方 Email | 提醒至少保留一位有 `admins` 權限的管理員 |
 | 疑似被濫用（大量假報名、異常寄信） | 決定是否暫停報名；在 Cloudflare 儀表板開啟 Turnstile（C3），或建立 WAF 速率限制規則 | 用統計數字說明狀況（不輸出個資）；說明 WAF 規則要怎麼設定（路徑 `/api/sessions/*/registrations`） |

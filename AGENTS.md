@@ -14,12 +14,12 @@
 
 | 範圍 | 主要入口與責任 |
 | --- | --- |
-| 在地內容 | `site.config.json`：社區名稱、品牌、標語、外部連結、參加者身分選項、信件署名；由 `src/site.js` 讀取，前端經 `/site-config.json` 與 `public/site.js` 套用。 |
+| 在地內容 | `site.config.json`：社區名稱、品牌、標語、外部連結、參加者身分選項、信件署名的**預設值**；主辦方在後台「網站基本資料」儲存的值存於 D1 並優先套用。由 `src/site.js` 合併讀取，前端經 `/site-config.json` 與 `public/site.js` 套用。 |
 | 居民網站 | `public/index.html`、`public/app.js`、`public/styles.css`：主視覺（由後台 Banner 產生）、活動卡片、收費標示、加入行事曆、報名與響應式排版；`public/about.html`、`public/about.js`：區塊式「關於我們」；`public/page.html`、`public/page.js`：主辦方自訂頁面（名稱即選單分頁，由後台決定是否顯示；舊網址 `/safety.html` 轉址到此），兩者共用 `public/blocks.js` 的區塊呈現。 |
 | 共用介面邏輯 | `public/shared.js`：API 呼叫、欄位呈現、答案讀取及顯示工具；變更時檢查居民端與後台的使用處。 |
-| 管理後台 | `public/admin/`：活動、場次、報名、照片及其他管理操作；`public/admin/tools.js`：新增活動精靈、隱藏／刪除／復原、代填與刪除報名者、統計、首頁 Banner、關於我們與自訂頁面編輯器（儲存即生效，不需部署）。 |
+| 管理後台 | `public/admin/`：活動、場次、報名、照片及其他管理操作；`public/admin/tools.js`：新增活動精靈、隱藏／刪除／復原、代填與刪除報名者、統計、首頁 Banner、關於我們與自訂頁面編輯器（儲存即生效，不需部署）；`public/admin/account.js`：登入畫面、修改密碼、管理員帳號（新增、重設密碼、移除、模組權限）與「網站基本資料」。 |
 | 路由與安全標頭 | `src/worker.js`：靜態檔案、API、媒體路由、安全標頭與排程入口。 |
-| 業務與權限 | `src/api.js`、`src/admin-tools.js`、`src/lib.js`、`src/auth.js`：報名規則、收費與人次上限、資料驗證、管理員驗證（含 `ADMIN_BOOTSTRAP_EMAIL` 首位管理員）與模組授權。 |
+| 業務與權限 | `src/api.js`、`src/admin-tools.js`、`src/lib.js`、`src/auth.js`、`src/runtime.js`：報名規則、收費與人次上限、資料驗證、管理員驗證與模組授權。管理員驗證預設為內建密碼登入（首位管理員由 `ADMIN_BOOTSTRAP_EMAIL`＋`ADMIN_PASSWORD` 秘密建立，HttpOnly Session Cookie）；`wrangler.jsonc` 填了 `ACCESS_TEAM_DOMAIN`／`ACCESS_AUD` 時改用 Cloudflare Access。`RATE_SALT`、`FEEDBACK_TOKEN_SECRET` 未設成秘密時由 `src/runtime.js` 自動產生並存於 D1 `app_secrets`。 |
 | 行事曆 | `src/calendar.js`：公開 `.ics` 與 Google 日曆連結，不含任何報名者資料。 |
 | 圖片與郵件 | `src/photos.js` 處理 R2 媒體；`src/mail.js` 處理通知工作、寄送與 Webhook。 |
 | 網站分析 | `public/analytics.js` 與 `docs/analytics.md`：同意管理、事件白名單及 GA4 設定。 |
@@ -29,7 +29,7 @@
 
 ## 模板與在地內容
 
-- 社區專屬文字不得寫死在程式或 HTML；放進 `site.config.json`，或讓主辦方在後台編輯（活動、Banner、關於我們、個資告知）。HTML 只保留中性的預設文字。
+- 社區專屬文字不得寫死在程式或 HTML；放進 `site.config.json`（預設值），或讓主辦方在後台編輯（網站基本資料、活動、Banner、關於我們、個資告知）。HTML 只保留中性的預設文字。
 - 首頁 Banner 與「關於我們」的圖片存於 R2 的 `site/`，與活動照片 `photos/` 分開；刪除 Banner 只移除不再被引用的 `site/` 圖檔。
 - 「關於我們」與「自訂頁面」區塊只接受固定類型與欄位；前端一律以 textContent 呈現，連結只允許 https:、/、mailto:、tel:。不得為了版面加入 inline style 或放寬 CSP。
 - 隱藏活動不等於取消：隱藏只從前台與報名 API 消失，既有報名與通知照常；取消活動才會取消提醒信。刪除為軟刪除，可復原，且不刪報名資料。
@@ -51,7 +51,7 @@
 
 - 不將姓名、電話、Email、表單答案、報名編號或提交識別碼送入分析事件、網址或日誌。錯誤日誌只保留診斷所需的分類與非個資資訊。
 - 密鑰及權杖不得寫進程式碼、文件、公開靜態檔案或提交紀錄；使用環境 secrets 或不納入版本控制的本機設定。GA4 衡量 ID 屬公開設定，仍須區分環境。
-- 保留 Cloudflare Access 驗證及伺服器端模組權限；隱藏後台按鈕不能取代授權。不得將本機管理登入捷徑開放至正式或非 loopback 網址。
+- 保留管理員驗證（內建密碼登入或 Cloudflare Access）及伺服器端模組權限；隱藏後台按鈕不能取代授權。不得將本機管理登入捷徑開放至正式或非 loopback 網址。不得經由 API、日誌或錯誤訊息洩漏密碼、密碼雜湊、登入 Session 或 `app_secrets` 的值（新增或重設管理員時只回傳給操作者一次的臨時密碼除外）；首位管理員密碼（`.local/first-admin-password.txt`）只能由主辦方自己開啟，AI 不得讀取或轉述。
 - 保留來源檢查、輸入驗證、輸出轉義、速率限制及媒體發布狀態檢查；新增端點須沿用相應保護。
 - 修改 CSP 僅增加功能需要的明確來源，不任意加入萬用來源、`unsafe-inline` 或 `unsafe-eval`；公開頁面需要的第三方來源不應擴及後台。
 - 分析必須在訪客同意後才啟用；拒絕、撤回或分析服務失敗不能阻礙瀏覽與報名。不得藉其他 SDK 重複初始化分析或繞過同意。
