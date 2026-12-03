@@ -396,7 +396,7 @@ npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS modules FROM a
 2. **營運設定**：貼上正式的個資告知與參與聲明（不能含「【草稿」字樣），換一個新的版本號，勾選「可允許場次開放報名」。見 [`manual-handoffs.md` E1](manual-handoffs.md#e1-個資告知與營運開關)。
 3. **網站外觀**：選配色，上傳正方形網站圖示（512×512 以上）。
 4. **關於我們頁面**：調整介紹內容。
-5. **活動與場次 → ＋ 新增活動**：建立第一個活動（也可以請 AI 用 `manage-events` skill 建立）。
+5. **活動與場次 → ＋ 新增活動**：建立第一個活動（也可以請 AI 用 `create-event` skill 建立）。
 6. **首頁 Banner**：上傳海報（1920×640 或 1920×1080），填替代文字，連到活動。
 
 圖片尺寸見 [`costs-and-images.md`](costs-and-images.md)。

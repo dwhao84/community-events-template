@@ -14,7 +14,7 @@ test('Claude 與 Codex 讀到同一份 community-setup skill；Gemini 由 GEMINI
 });
 test('活動管理 skills 在 Claude 與 Codex 兩處內容相同，並列在 AGENTS.md',()=>{
  const agents=readFileSync(join(root,'AGENTS.md'),'utf8');
- for(const name of ['manage-events','update-sessions','event-promo','event-report']){
+ for(const name of ['create-event','add-session','edit-session','event-promo','event-report']){
   const a=readFileSync(join(root,`.agents/skills/${name}/SKILL.md`),'utf8'),b=readFileSync(join(root,`.claude/skills/${name}/SKILL.md`),'utf8');
   assert.equal(a,b,`run: cp .agents/skills/${name}/SKILL.md .claude/skills/${name}/SKILL.md`);
   assert.match(a,new RegExp(`^---\\nname: ${name}\\ndescription: `));

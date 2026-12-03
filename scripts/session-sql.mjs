@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 產生「調整場次」用的 SQL 檔，給 update-sessions skill 使用。只寫檔，不連任何資料庫。
+// 產生「調整場次」用的 SQL 檔，給 edit-session skill 使用。只寫檔，不連任何資料庫。
 // 規則與後台場次編輯相同：收費（feeInput）、人數上限、提醒時間、開放報名條件；每次修改 revision+1，
 // 由資料庫觸發器取消舊提醒並依新時間重建，名額低於已保留人數時由觸發器拒絕。
 // 用法：
@@ -67,7 +67,7 @@ const timePlace=['starts_at','ends_at','location'].some(k=>changed.includes(k));
 let sql=`-- 調整場次 ${cur.id}（${cur.title||''}）：${changed.join(', ')}\n`;
 sql+=`-- revision 檢查：後台若在這之後改過同一場次，這次更新不會生效（0 筆變更），請重新查詢後再產生\n`;
 sql+=`UPDATE event_sessions SET ${changed.map(k=>`${k}=${q(s[k])}`).join(',')},revision=revision+1,updated_at=${q(now)} WHERE id=${q(cur.id)} AND revision=${q(cur.revision)};\n`;
-sql+=`-- 只有真的更新時才寫操作紀錄（重複執行不會多一筆）\nINSERT INTO audit_logs SELECT lower(hex(randomblob(16))),'ai-assistant:update-sessions',${q(chg.cancel?'session.cancel':'session.update')},id,${q(JSON.stringify({revision:cur.revision+1,changed}))},updated_at FROM event_sessions WHERE id=${q(cur.id)} AND revision=${q(cur.revision+1)} AND updated_at=${q(now)} AND NOT EXISTS(SELECT 1 FROM audit_logs WHERE target=${q(cur.id)} AND created_at=${q(now)});\n`;
+sql+=`-- 只有真的更新時才寫操作紀錄（重複執行不會多一筆）\nINSERT INTO audit_logs SELECT lower(hex(randomblob(16))),'ai-assistant:edit-session',${q(chg.cancel?'session.cancel':'session.update')},id,${q(JSON.stringify({revision:cur.revision+1,changed}))},updated_at FROM event_sessions WHERE id=${q(cur.id)} AND revision=${q(cur.revision+1)} AND updated_at=${q(now)} AND NOT EXISTS(SELECT 1 FROM audit_logs WHERE target=${q(cur.id)} AND created_at=${q(now)});\n`;
 const summary={changed:Object.fromEntries(changed.map(k=>[k,{from:k.endsWith('_at')?tw(cur[k]):cur[k]??null,to:k.endsWith('_at')?tw(s[k]):s[k]??null}])),
  notify:chg.cancel?'場次已取消：請到後台「通知中心」寄「活動取消通知」給已報名者':timePlace&&cur.occupied>0?'時間或地點有變：請到後台「通知中心」寄「活動資訊更新」給已報名者':null,
  waitlist:chg.capacity>cur.capacity&&cur.waitlisted>0?`名額增加了，目前有 ${cur.waitlisted} 筆候補；候補不會自動轉正，請到後台報名名單確認`:null};
