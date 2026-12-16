@@ -89,7 +89,7 @@ export async function handle(req,configured) {
   if(p[0]==='quiz'&&p.length<=2&&method==='GET')return secure(await env.ASSETS.fetch(new Request(new URL('/quiz',url),{headers:req.headers})));
   // The organizer-defined page used to live at /safety.html; keep old links working.
   if(method==='GET'&&url.pathname==='/safety.html')return secure(Response.redirect(new URL('/page.html',url),301));
-  if(method==='GET'&&url.pathname==='/admin/*'&&url.searchParams.get('__cf_access_message')==='logged_out')return secure(Response.redirect(new URL('/admin/',url),302));
+  if(method==='GET'&&p[0]==='admin'&&url.searchParams.get('__cf_access_message')==='logged_out')return secure(Response.redirect(new URL('/admin/',url),302));
   const asset=secure(await env.ASSETS.fetch(req));
   if(url.pathname==='/'||url.pathname==='/index.html')asset.headers.set('Content-Security-Policy',homeCSP(env));
   return asset;
@@ -103,7 +103,7 @@ export async function handle(req,configured) {
    else if(/quiz_join_closed/.test(str)){status=409;message='問答已額滿或已經結束';}
    else if(/UNIQUE constraint/.test(str)){status=409;message='資料已存在或剛剛已提交，請重新整理';}
    else if(/published_form_immutable/.test(str)){status=409;message='已發布版本不可覆寫';}
-   else if(/feedback_[a-z_]+/.test(str)){status=409;message='課程回饋狀態已變更，請重新整理';}
+   else if(/feedback_(status_invalid|form_identity_fixed|form_closed|response_immutable|invitation_event_mismatch|token_used)/.test(str)){status=409;message='課程回饋狀態已變更，請重新整理';}
    else {message='服務暫時無法處理，請稍後再試';console.error('request_failed',url.pathname,error.name);}
   }
   const out=secure(response({error:message,...(error.details?{details:error.details}:{})},status),true);

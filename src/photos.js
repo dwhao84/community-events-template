@@ -41,7 +41,7 @@ export async function updatePhoto(b,env,admin,id){
  statements.push(audit(env.DB,admin.email,'photo.update',id,{status,order,cover:b.cover||null}));await env.DB.batch(statements);return {ok:true};
 }
 export async function media(req,env,id,admin=false) {
- const p=await one(env.DB,admin?'SELECT * FROM event_photos WHERE id=?':`SELECT p.* FROM event_photos p JOIN events e ON e.id=p.event_id LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.id=? AND p.status='published' AND e.status='published' AND (p.session_id IS NULL OR s.status='published')`,id);
+ const p=await one(env.DB,admin?'SELECT * FROM event_photos WHERE id=?':`SELECT p.* FROM event_photos p JOIN events e ON e.id=p.event_id LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.id=? AND p.status='published' AND e.status='published' AND e.hidden=0 AND e.deleted_at IS NULL AND (p.session_id IS NULL OR s.status='published')`,id);
  if(!p||p.status==='removed'&&!admin)fail(404,'照片不存在');const key=new URL(req.url).searchParams.has('thumb')&&p.thumbnail_key?p.thumbnail_key:p.object_key;
  const object=await env.PHOTOS.get(key);if(!object)fail(404,'檔案不存在');
  return new Response(object.body,{headers:{'Content-Type':object.httpMetadata?.contentType||p.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
