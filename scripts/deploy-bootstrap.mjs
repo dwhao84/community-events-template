@@ -10,7 +10,7 @@ import {writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readAnswers} from './setup-answers.mjs';
-import {say,warn,die,readWrangler,setVar,wrangler,account,secretNames,putSecrets,versionId,workersDevURL,confirm,checkSite,log,runCheck} from './deploy-lib.mjs';
+import {say,warn,die,readWrangler,setVar,wrangler,account,secretNames,putSecrets,versionId,workersDevURL,confirm,ask,checkSite,log,runCheck,preflightTools} from './deploy-lib.mjs';
 
 export const r2Disabled=text=>/10042|enable R2|R2.*not.*enabled|purchase R2/i.test(text);
 export const bucketNames=text=>[...text.matchAll(/^name:\s*(\S+)/gm)].map(m=>m[1]);
@@ -23,8 +23,12 @@ async function main(){
  const w=readWrangler(),name=w.name,dbName=w.d1_databases?.find(d=>d.binding==='DB')?.database_name,bucket=w.r2_buckets?.find(b=>b.binding==='PHOTOS')?.bucket_name;
  let email=arg(flags,'--admin-email')||process.env.ADMIN_BOOTSTRAP_EMAIL||'';
  if(!email)email=readAnswers().adminEmail||'';
+ // Without a first admin e-mail nobody could sign in to the finished site, so a real run asks for it (or stops) instead of deploying.
+ if(!email&&!plan)email=await ask('第一位管理員的 Email（用來登入後台）：');
+ if(!email&&!plan)die('需要第一位管理員的 Email，否則部署完成後沒有人能登入後台。\n  請加上 --admin-email you@example.org 重新執行。');
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))die(`管理員 Email 格式錯誤：${email}`);
 
+ preflightTools();
  say('1/7 程式與設定檢查（npm run check）…');
  if(!runCheck())die('檢查沒有通過，請先修正再部署。');
  say('\n2/7 Cloudflare 帳號與既有資源…');
@@ -88,7 +92,7 @@ async function main(){
  record.push(`公開網址：${url}`,`標頭檢查：${ok?'通過':'未全部通過'}`);
  log(record);
  say(`\n${ok?'✔ 第一次部署完成':'⚠ 已部署，但有檢查項目沒通過（見上方）'}。紀錄已寫入 .local/deploy-log.md。`);
- say(`  網址：${url}\n  版本：${ver||'（請在儀表板確認）'}\n接下來：\n  1. 設定後台登入（Cloudflare Access，見 docs/manual-handoffs.md C1）\n  2. 開啟報名防護：npm run setup:turnstile\n  3. 若 wrangler.jsonc 有變更（SITE_URL），記得 commit`);
+ say(`  網址：${url}\n  版本：${ver||'（請在儀表板確認）'}\n接下來：\n  1. 打開 .local/first-admin-password.txt 取得第一次登入的密碼（只有你自己開，不要貼給別人或 AI；沒有這個檔案表示密碼先前已設定，沿用原來的）\n  2. 開啟 ${url}/admin/，用管理員 Email 和那組密碼登入，依畫面改成自己的新密碼\n  3. 開啟報名防護：npm run setup:turnstile\n  4. 若 wrangler.jsonc 有變更（SITE_URL），記得 commit\n  （選用）後台改用 Cloudflare Access 登入：見 docs/manual-handoffs.md C1`);
  if(!ok)process.exit(1);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main();

@@ -86,4 +86,11 @@ export function log(lines){
  const dir=join(root,'.local');mkdirSync(dir,{recursive:true});
  appendFileSync(join(dir,'deploy-log.md'),`\n## ${new Date().toISOString()}\n\n${lines.map(l=>`- ${l}`).join('\n')}\n`);
 }
+// npm run check needs Node 22.13+ (node:sqlite) and the sqlite3 command; say what is missing before the long deploy starts.
+export const nodeTooOld=v=>{const [maj,min]=String(v).replace(/^v/,'').split('.').map(Number);return maj<22||maj===22&&min<13;};
+export const hasCommand=cmd=>{try{execFileSync(cmd,['--version'],{stdio:'ignore'});return true;}catch{return false;}};
+export function preflightTools(){
+ if(nodeTooOld(process.version))die(`需要 Node.js 22.13 以上（目前 ${process.version}）。請到 https://nodejs.org 安裝 LTS 版，再重新執行。`);
+ if(!hasCommand('sqlite3'))die('找不到 sqlite3 指令（部署前的檢查會用到）。\n  macOS：已內建，或 brew install sqlite\n  Windows：winget install SQLite.SQLite（裝好後重新開啟終端機）\n  Linux：sudo apt install sqlite3\n裝好後重新執行：npm run deploy:first');
+}
 export const runCheck=()=>{try{execFileSync(process.execPath,[join(root,'scripts','check.mjs')],{cwd:root,stdio:'inherit'});return true;}catch{return false;}};
