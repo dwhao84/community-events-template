@@ -1,5 +1,5 @@
 import {signatureJSON} from './signature.js';
-import {fail,uid,nowISO,stmt,one,all,run,settings,audit,text,iso,reminderAt,normalizeEmail,validateAnswers,validateFields,csvCell,modules,rateLimit,emailValid,dateLabel} from './lib.js';
+import {fail,uid,nowISO,stmt,one,all,run,settings,audit,auditIfChanged,text,iso,reminderAt,normalizeEmail,validateAnswers,validateFields,csvCell,modules,rateLimit,emailValid,dateLabel} from './lib.js';
 import {authorize,accessMode,changePassword,issueTemporaryPassword} from './auth.js';
 import {uploadPhoto,thumbnail,updatePhoto,media} from './photos.js';
 import {validateTemplate,renderTemplate,payloadFor,processJobs} from './mail.js';
@@ -249,7 +249,7 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   const sid=id||uid();const rev=id?old.revision+1:1;
   const args=[s.starts_at,s.ends_at,s.timezone,s.location,s.capacity,s.fee,s.fee_type,s.fee_amount,s.fee_note,s.max_seats_per_registration,s.supplies,s.status,s.registration_open,s.opens_at,s.closes_at,formId,s.reminder_enabled,s.reminder_time,s.reminder_at,rev,now];
   const query=id?'UPDATE event_sessions SET starts_at=?,ends_at=?,timezone=?,location=?,capacity=?,fee=?,fee_type=?,fee_amount=?,fee_note=?,max_seats_per_registration=?,supplies=?,status=?,registration_open=?,opens_at=?,closes_at=?,form_id=?,reminder_enabled=?,reminder_time=?,reminder_at=?,revision=?,updated_at=? WHERE id=? AND revision=?':`INSERT INTO event_sessions(starts_at,ends_at,timezone,location,capacity,fee,fee_type,fee_amount,fee_note,max_seats_per_registration,supplies,status,registration_open,opens_at,closes_at,form_id,reminder_enabled,reminder_time,reminder_at,revision,updated_at,id,event_id,created_at) VALUES(${Array(24).fill('?').join(',')})`;
-  const saved=await db.batch([stmt(db,query,...args,sid,...(id?[old.revision]:[eid,now])),audit(db,admin.email,id?'session.update':'session.create',sid,{revision:rev,status:s.status})]);
+  const saved=await db.batch([stmt(db,query,...args,sid,...(id?[old.revision]:[eid,now])),auditIfChanged(db,admin.email,id?'session.update':'session.create',sid,{revision:rev,status:s.status})]);
   // revision guard: someone else saved this session after it was loaded.
   if(id&&!saved[0]?.meta?.changes)fail(409,'場次剛剛被其他人修改，請重新載入後再儲存');return {id:sid};
  }
