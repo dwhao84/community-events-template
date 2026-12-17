@@ -14,6 +14,8 @@ import {say,warn,die,readWrangler,setVar,wrangler,account,secretNames,putSecrets
 
 export const r2Disabled=text=>/10042|enable R2|R2.*not.*enabled|purchase R2/i.test(text);
 export const bucketNames=text=>[...text.matchAll(/^name:\s*(\S+)/gm)].map(m=>m[1]);
+// Closing instructions: built-in password login is the default; Cloudflare Access is optional.
+export const nextSteps=(url,ver)=>`  網址：${url}\n  版本：${ver||'（請在儀表板確認）'}\n接下來：\n  1. 打開 .local/first-admin-password.txt 取得第一次登入的密碼（只有你自己開，不要貼給別人或 AI；沒有這個檔案表示密碼先前已設定，沿用原來的）\n  2. 開啟 ${url}/admin/，用管理員 Email 和那組密碼登入，依畫面改成自己的新密碼\n  3. 開啟報名防護：npm run setup:turnstile\n  4. 若 wrangler.jsonc 有變更（SITE_URL），記得 commit\n  （選用）後台改用 Cloudflare Access 登入：見 docs/manual-handoffs.md C1`;
 export const workerMissing=text=>/10007|does not exist|not found|could not find/i.test(text);
 const arg=(flags,name)=>{const a=process.argv.slice(2),i=a.indexOf(name);if(i>=0&&a[i+1]&&!a[i+1].startsWith('--'))return a[i+1];const eq=a.find(x=>x.startsWith(name+'='));return eq?eq.slice(name.length+1):'';};
 
@@ -92,7 +94,7 @@ async function main(){
  record.push(`公開網址：${url}`,`標頭檢查：${ok?'通過':'未全部通過'}`);
  log(record);
  say(`\n${ok?'✔ 第一次部署完成':'⚠ 已部署，但有檢查項目沒通過（見上方）'}。紀錄已寫入 .local/deploy-log.md。`);
- say(`  網址：${url}\n  版本：${ver||'（請在儀表板確認）'}\n接下來：\n  1. 打開 .local/first-admin-password.txt 取得第一次登入的密碼（只有你自己開，不要貼給別人或 AI；沒有這個檔案表示密碼先前已設定，沿用原來的）\n  2. 開啟 ${url}/admin/，用管理員 Email 和那組密碼登入，依畫面改成自己的新密碼\n  3. 開啟報名防護：npm run setup:turnstile\n  4. 若 wrangler.jsonc 有變更（SITE_URL），記得 commit\n  （選用）後台改用 Cloudflare Access 登入：見 docs/manual-handoffs.md C1`);
+ say(nextSteps(url,ver));
  if(!ok)process.exit(1);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main();
