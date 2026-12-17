@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 // Records how each var(--c-<hex>) shade in public/styles.css derives from the default theme, into src/theme-shades.json,
 // and checks every preset in src/themes.js for readable contrast. The Worker builds /theme.css from both at runtime.
 // Usage: node scripts/themes.mjs          (write src/theme-shades.json)
@@ -24,7 +25,7 @@ export function plan(){
  // Blue-ish shades follow the brand color; green-ish shades follow the button (action) color.
  return hexes.map(hex=>{const family=hue('#'+hex)>=115&&hue('#'+hex)<=165?'action':'brand';const {anchor,p}=fit(themes[0][family],'#'+hex);return {hex,family,anchor,p};});
 }
-if(import.meta.url===`file://${process.argv[1]}`){
+if(fileURLToPath(import.meta.url)===process.argv[1]){
  const target=new URL('src/theme-shades.json',root),json=JSON.stringify(plan(),null,0).replaceAll('},{','},\n{')+'\n';
  if(process.argv.includes('--check')){let cur='';try{cur=readFileSync(target,'utf8');}catch{}if(cur!==json){console.error('src/theme-shades.json 過期，請執行 node scripts/themes.mjs');process.exit(1);}}
  else writeFileSync(target,json);

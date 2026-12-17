@@ -1,10 +1,11 @@
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {publicSite} from '../src/site.js';
 
-const root=new URL('..',import.meta.url).pathname;
+const root=fileURLToPath(new URL('..',import.meta.url));
 test('Claude 與 Codex 讀到同一份 community-setup skill；Gemini 由 GEMINI.md 匯入',()=>{
  const a=readFileSync(join(root,'.agents/skills/community-setup/SKILL.md'),'utf8'),b=readFileSync(join(root,'.claude/skills/community-setup/SKILL.md'),'utf8');
  assert.equal(a,b,'run: cp .agents/skills/community-setup/SKILL.md .claude/skills/community-setup/SKILL.md');
