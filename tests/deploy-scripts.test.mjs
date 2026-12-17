@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {devVarsFrom,taipeiDate,sampleSpec,SAMPLE_ID} from '../scripts/setup-local.mjs';
-import {setVarText,versionId,workersDevURL} from '../scripts/deploy-lib.mjs';
+import {setVarText,versionId,workersDevURL,nodeTooOld} from '../scripts/deploy-lib.mjs';
 import {r2Disabled,bucketNames,workerMissing} from '../scripts/deploy-bootstrap.mjs';
 import {siteKeyValid,widgetFor} from '../scripts/setup-turnstile.mjs';
 import {parseJSONC} from '../scripts/config-check.mjs';
@@ -44,4 +46,22 @@ test('Turnstile：Site Key 格式拒絕測試鍵與 Secret 樣式；依網域找
  assert.ok(siteKeyValid('0x4AAAAAAABkMYinukE8nzY'));assert.ok(!siteKeyValid('1x00000000000000000000AA'));assert.ok(!siteKeyValid('bad key'));assert.ok(!siteKeyValid(''));
  assert.equal(widgetFor([{sitekey:'a',domains:['x.org']},{sitekey:'b',domains:['y.workers.dev']}],'y.workers.dev').sitekey,'b');
  assert.equal(widgetFor([],'y.org'),undefined);
+});
+
+test('部署前檢查：Node 低於 22.13 會被擋下',()=>{
+ for(const v of ['v18.20.0','v20.11.1','v22.12.9','22.5.0'])assert.equal(nodeTooOld(v),true,v);
+ for(const v of ['v22.13.0','v22.20.1','v24.0.0','25.6.1'])assert.equal(nodeTooOld(v),false,v);
+});
+
+test('deploy:first：沒有管理員 Email 時直接停下，不會先部署一個沒人能登入的網站',()=>{
+ const answers=new URL('../.local/setup-answers.json',import.meta.url);
+ let saved='';try{saved=readFileSync(answers,'utf8');}catch{}
+ if(/"adminEmail"\s*:\s*"[^"]/.test(saved))return;// 這台電腦已有問卷答案，會直接使用其中的 Email
+ const r=spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/deploy-bootstrap.mjs',import.meta.url)),'--yes'],{input:'',encoding:'utf8',env:{...process.env,ADMIN_BOOTSTRAP_EMAIL:''}});
+ assert.notEqual(r.status,0);assert.match(r.stderr,/--admin-email/);assert.doesNotMatch(r.stdout,/1\/7/,'要在開始任何檢查或部署之前停下');
+});
+
+test('deploy:first 結尾的下一步：先取密碼、登入、改密碼，Cloudflare Access 只是選用',()=>{
+ const s=readFileSync(new URL('../scripts/deploy-bootstrap.mjs',import.meta.url),'utf8');
+ assert.match(s,/first-admin-password\.txt 取得第一次登入的密碼/);assert.doesNotMatch(s,/1\. 設定後台登入（Cloudflare Access/);assert.match(s,/（選用）後台改用 Cloudflare Access/);
 });
