@@ -103,7 +103,8 @@ async function control(db,admin,q,act,now){
   else fail(400,'不支援的操作');
  }
  // updated_at guards against two hosts (or a double click) moving the quiz at the same time.
- const list=[...(act==='open'?clearRows(db,q.id):[]),stmt(db,'UPDATE quizzes SET status=?,phase=?,current=?,phase_at=?,updated_at=? WHERE id=? AND updated_at=?',set.status,set.phase,set.current,set.phase_at,now,q.id,q.updated_at)];
+ const guarded=t=>stmt(db,`DELETE FROM ${t} WHERE quiz_id=? AND EXISTS(SELECT 1 FROM quizzes WHERE id=? AND updated_at=?)`,q.id,q.id,q.updated_at);
+ const list=[...(act==='open'?[guarded('quiz_answers'),guarded('quiz_players')]:[]),stmt(db,'UPDATE quizzes SET status=?,phase=?,current=?,phase_at=?,updated_at=? WHERE id=? AND updated_at=?',set.status,set.phase,set.current,set.phase_at,now,q.id,q.updated_at)];
  if(act==='open'||act==='close')list.push(audit(db,admin.email,'quiz.'+act,q.id,{}));
  const results=await db.batch(list),r=results[act==='open'?2:0];
  forget(db,q.id);if(!r?.meta?.changes)fail(409,'問答狀態剛剛變更，請重新整理');

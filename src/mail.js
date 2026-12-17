@@ -75,7 +75,9 @@ export async function processJobs(env,clock=new Date(),fetcher=fetch) {
    }
    const result=await response.json();if(!result.id)throw Error('provider_result_unknown');
    await finish('accepted',null,result.id);processed++;
-  }catch{
+  }catch(error){
+   // Local, permanent problems never reached the provider: fail them now instead of retrying and asking for a provider check.
+   if(['invalid_mail_cc','template_missing'].includes(error?.message)){await finish('failed',error.message);continue;}
    const attempts=job.attempts+1;const due=new Date(clock.getTime()+Math.min(6*3600000,60000*2**attempts)).toISOString();
    await finish(attempts>=6?'unknown':'pending',attempts>=6?'retry_limit_verify_provider':'temporary_failure',null,due);
   }
