@@ -29,6 +29,8 @@ export async function readLimited(req,max) {
  const out=new Uint8Array(size); let offset=0; for(const c of chunks){out.set(c,offset);offset+=c.length;} return out;
 }
 export async function settings(db) { return Object.fromEntries((await all(db,'SELECT * FROM settings')).map(r=>[r.key,JSON.parse(r.value)])); }
+// Same row as audit(), but written only when the statement just before it in the batch changed a row (lost races leave no entry).
+export const auditIfChanged=(db,actor,action,target,summary={})=>stmt(db,'INSERT INTO audit_logs SELECT ?,?,?,?,?,? WHERE changes()>0',uid(),actor,action,target,JSON.stringify(summary),nowISO());
 export function audit(db,actor,action,target,summary={}) {return stmt(db,'INSERT INTO audit_logs VALUES(?,?,?,?,?,?)',uid(),actor,action,target,JSON.stringify(summary),nowISO());}
 export const modules = ['events','registrations','checkin','photos','notifications','export','feedback','admins'];
 export function validateFields(fields) {

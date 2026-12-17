@@ -85,7 +85,10 @@ test('場次編輯：讀取後有人先儲存，後存的人收到 409 而不是
  assert.equal(e.sqlite.prepare('SELECT revision,location FROM event_sessions WHERE id=?').get(id).revision,2);
  const prepare=e.DB.prepare;
  e.DB.prepare=sql=>{if(sql.startsWith('UPDATE event_sessions SET starts_at'))e.sqlite.prepare("UPDATE event_sessions SET revision=revision+1,location='別人先改的地點' WHERE id=?").run(id);return prepare(sql);};
+ const audits=()=>e.sqlite.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='session.update' AND target=?").get(id).n,before=audits();
+ assert.equal(before,1,'成功儲存會留下稽核紀錄');
  await assert.rejects(call(e,['events'],'PUT','sessions/'+id,{location:'我的地點'}),x=>x.status===409);
+ assert.equal(audits(),before,'衝突失敗不留下稽核紀錄');
  assert.equal(e.sqlite.prepare('SELECT location FROM event_sessions WHERE id=?').get(id).location,'別人先改的地點');
 });
 
@@ -102,7 +105,9 @@ test('問答：同時按「開放」輸掉的那個請求不會清掉玩家與�
  await admin('POST',`/${id}/control`,{action:'close'});
  const prepare=e.DB.prepare;
  e.DB.prepare=sql=>{if(sql.startsWith('UPDATE quizzes SET status'))e.sqlite.prepare("UPDATE quizzes SET updated_at='2099-01-01T00:00:00.000Z' WHERE id=?").run(id);return prepare(sql);};
+ const opens=()=>e.sqlite.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='quiz.open' AND target=?").get(id).n,openedBefore=opens();
  assert.equal((await admin('POST',`/${id}/control`,{action:'open'})).status,409);
+ assert.equal(opens(),openedBefore,'輸掉競爭不留下稽核紀錄');
  assert.equal(e.sqlite.prepare('SELECT COUNT(*) AS n FROM quiz_players WHERE quiz_id=?').get(id).n,1,'輸掉競爭時玩家保留');
  e.DB.prepare=prepare;
  await admin('POST',`/${id}/control`,{action:'open'}).catch(()=>{});
