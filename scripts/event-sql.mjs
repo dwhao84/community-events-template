@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {fileURLToPath} from 'node:url';
 // 產生「建立活動／替既有活動新增場次／隱藏活動／取消隱藏」用的 SQL 檔，給 create-event、add-session、edit-session skill 使用。只寫檔，不連任何資料庫。
 // 規則與後台「新增活動精靈」及場次編輯相同：收費（feeInput）、每筆人數上限、標準報名表、提醒時間都沿用 src/ 的函式。
 // 用法：
@@ -12,7 +13,7 @@ import {resolve,extname} from 'node:path';
 import {uid,reminderAt,validateFields,text} from '../src/lib.js';
 import {feeInput,seatLimitInput,standardFields} from '../src/admin-tools.js';
 
-const root=new URL('..',import.meta.url).pathname;
+const root=fileURLToPath(new URL('..',import.meta.url));
 const q=v=>v===null||v===undefined?'NULL':typeof v==='number'?String(v):"'"+String(v).replaceAll("'","''")+"'";
 const die=m=>{console.error('錯誤：'+m);process.exit(1);};
 const guard=f=>{try{return f();}catch(e){die(e.message);}};

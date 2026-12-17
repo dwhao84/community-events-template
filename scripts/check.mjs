@@ -1,9 +1,10 @@
+import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,rmSync,readdirSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-const root=new URL('..',import.meta.url).pathname;
+const root=fileURLToPath(new URL('..',import.meta.url));
 const node=process.execPath;
 execFileSync(node,[join(root,'scripts','config-check.mjs')],{stdio:'inherit'});
 function files(dir){return readdirSync(join(root,dir)).flatMap(name=>{const path=join(root,dir,name);return statSync(path).isDirectory()?[]:[path];});}
@@ -15,7 +16,7 @@ const temp=mkdtempSync(join(tmpdir(),'community-events-'));
 const db=join(temp,'test.sqlite');
 try{
   for(const migration of readdirSync(join(root,'migrations')).filter(name=>name.endsWith('.sql')).sort()){
-    execFileSync('sqlite3',[db,'.read '+join(root,'migrations',migration)],{stdio:'inherit'});
+    execFileSync('sqlite3',[db,'.read "'+join(root,'migrations',migration)+'"'],{stdio:'inherit'});
   }
   const sql=`
     UPDATE settings SET value='true' WHERE key='operating_ready';

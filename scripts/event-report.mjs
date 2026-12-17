@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {fileURLToPath} from 'node:url';
 // 產生活動成果報告（Markdown），給 event-report skill 使用。
 // 只用 wrangler d1 execute 執行唯讀的統計查詢：人數、出席、身分／年齡／性別分布、課程回饋平均分數。
 // 不讀取姓名、Email、電話、簽名、表單答案或回饋的文字內容。
@@ -9,7 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-const root=new URL('..',import.meta.url).pathname;
+const root=fileURLToPath(new URL('..',import.meta.url));
 const args=process.argv.slice(2),opt=k=>{const i=args.indexOf(k);return i<0?undefined:args[i+1];};
 const die=m=>{console.error('錯誤：'+m);process.exit(1);};
 const eventId=opt('--event'),year=opt('--year');

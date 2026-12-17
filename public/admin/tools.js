@@ -173,7 +173,7 @@ export async function aboutEditor(content,ctx,page='about'){
  };
  const read=()=>{readMeta();for(const sec of content.querySelectorAll('.about-block-editor')){const b=blocks[Number(sec.dataset.i)];for(const el of sec.querySelectorAll('[data-k]'))b[el.dataset.k]=el.dataset.k==='columns'?Number(el.value):el.value;const box=sec.querySelector('[data-items]');if(box)b.items=[...box.querySelectorAll('.about-item')].map(row=>Object.fromEntries([...row.querySelectorAll('[data-ik]')].map(el=>[el.dataset.ik,el.value])));}};
  const draw=()=>{
-  content.innerHTML=`${metaForm()}<div class="notice">「${P.meta?meta.title||P.name:P.name}」頁由下列區塊組成，可自由新增、排序與設定樣式。儲存後立即生效，<a href="${P.href}" target="_blank" rel="noopener">開新分頁預覽 ↗</a></div>
+  content.innerHTML=`${metaForm()}<div class="notice">「${esc(P.meta?meta.title||P.name:P.name)}」頁由下列區塊組成，可自由新增、排序與設定樣式。儲存後立即生效，<a href="${P.href}" target="_blank" rel="noopener">開新分頁預覽 ↗</a></div>
   <div id="about-block-list">${blocks.map(blockForm).join('')||'<p class="empty">尚無區塊，將顯示預設內容。</p>'}</div>
   <div class="toolbar"><div class="filters"><label for="new-block-type">新增區塊</label><select id="new-block-type">${Object.entries(blockTypes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="button secondary" id="add-block" ${blocks.length>=30?'disabled':''}>＋ 新增</button></div><div class="toolbar-actions"><button type="button" class="button secondary" id="reset-about">還原為預設內容</button><button type="button" class="button" id="save-about">儲存</button></div></div><p class="error" id="about-error" role="alert"></p>`;
   content.oninput=()=>{dirty=true;};content.onchange=()=>{dirty=true;};

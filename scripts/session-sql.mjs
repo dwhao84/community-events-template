@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {fileURLToPath} from 'node:url';
 // 產生「調整場次」用的 SQL 檔，給 edit-session skill 使用。只寫檔，不連任何資料庫。
 // 規則與後台場次編輯相同：收費（feeInput）、人數上限、提醒時間、開放報名條件；每次修改 revision+1，
 // 由資料庫觸發器取消舊提醒並依新時間重建，名額低於已保留人數時由觸發器拒絕。
@@ -10,7 +11,7 @@ import {resolve} from 'node:path';
 import {reminderAt,text} from '../src/lib.js';
 import {feeInput,seatLimitInput} from '../src/admin-tools.js';
 
-const root=new URL('..',import.meta.url).pathname;
+const root=fileURLToPath(new URL('..',import.meta.url));
 const q=v=>v===null||v===undefined?'NULL':typeof v==='number'?String(v):"'"+String(v).replaceAll("'","''")+"'";
 const die=m=>{console.error('錯誤：'+m);process.exit(1);};
 const guard=f=>{try{return f();}catch(e){die(e.message);}};

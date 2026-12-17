@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
@@ -6,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
-const root=new URL('..',import.meta.url).pathname,script=join(root,'scripts','event-sql.mjs');
+const root=fileURLToPath(new URL('..',import.meta.url)),script=join(root,'scripts','event-sql.mjs');
 const dir=mkdtempSync(join(tmpdir(),'event-sql-'));test.after(()=>rmSync(dir,{recursive:true,force:true}));
 const file=(name,v)=>{const f=join(dir,name);writeFileSync(f,JSON.stringify(v));return f;};
 const run=(...a)=>spawnSync(process.execPath,[script,...a,'--print'],{encoding:'utf8'});
