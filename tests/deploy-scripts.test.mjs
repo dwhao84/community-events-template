@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {devVarsFrom,taipeiDate,sampleSpec,SAMPLE_ID} from '../scripts/setup-local.mjs';
 import {setVarText,versionId,workersDevURL,nodeTooOld} from '../scripts/deploy-lib.mjs';
-import {r2Disabled,bucketNames,workerMissing} from '../scripts/deploy-bootstrap.mjs';
+import {r2Disabled,bucketNames,workerMissing,nextSteps} from '../scripts/deploy-bootstrap.mjs';
 import {siteKeyValid,widgetFor} from '../scripts/setup-turnstile.mjs';
 import {parseJSONC} from '../scripts/config-check.mjs';
 
@@ -62,6 +62,10 @@ test('deploy:first：沒有管理員 Email 時直接停下，不會先部署一�
 });
 
 test('deploy:first 結尾的下一步：先取密碼、登入、改密碼，Cloudflare Access 只是選用',()=>{
- const s=readFileSync(new URL('../scripts/deploy-bootstrap.mjs',import.meta.url),'utf8');
- assert.match(s,/first-admin-password\.txt 取得第一次登入的密碼/);assert.doesNotMatch(s,/1\. 設定後台登入（Cloudflare Access/);assert.match(s,/（選用）後台改用 Cloudflare Access/);
+ const out=nextSteps('https://events.example.workers.dev','abc-version'),lines=out.split('\n');
+ assert.match(out,/網址：https:\/\/events\.example\.workers\.dev/);assert.match(out,/版本：abc-version/);
+ const i=lines.findIndex(l=>/^\s*1\. /.test(l));assert.match(lines[i],/first-admin-password\.txt 取得第一次登入的密碼/);
+ assert.match(lines[i+1],/https:\/\/events\.example\.workers\.dev\/admin\/.*改成自己的新密碼/);
+ assert.doesNotMatch(lines[i],/Cloudflare Access/,'第一步不是 Access');assert.match(lines.at(-1),/（選用）後台改用 Cloudflare Access/);
+ assert.match(nextSteps('https://x.test',''),/請在儀表板確認/);
 });
