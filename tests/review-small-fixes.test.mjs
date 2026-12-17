@@ -61,6 +61,17 @@ test('登入：不存在的 Email 也要做一次密碼雜湊，不能靠回應�
  }finally{delete crypto.subtle.deriveBits;}
 });
 
+test('登入：假雜湊第一次失敗不會被永久快取，下一次不存在的 Email 仍回 401',async()=>{
+ const auth=await import('../src/auth.js?fresh-dummy-hash'),e=env();
+ const mk=()=>new Request(ORIGIN+'/api/auth/login',{method:'POST',headers:{'cf-connecting-ip':'203.0.113.250'}});
+ const original=crypto.subtle.deriveBits.bind(crypto.subtle);let boom=true;
+ crypto.subtle.deriveBits=(...a)=>{if(boom){boom=false;return Promise.reject(Error('boom'));}return original(...a);};
+ try{
+  await assert.rejects(auth.login(mk(),e,{email:'nobody@example.org',password:'whatever-password'}));
+  await assert.rejects(auth.login(mk(),e,{email:'nobody@example.org',password:'whatever-password'}),x=>x.status===401);
+ }finally{delete crypto.subtle.deriveBits;}
+});
+
 // ---- mail: permanent local errors fail at once ----
 const registration=`INSERT INTO registrations(id,session_id,code,name,email,normalized_email,form_id,status,seats,answers_json,consent_at,consent_version,consent_json,submission_id,created_at,updated_at) VALUES('r1','anti-fraud-20261017','DN-0000000A','暱稱','r1@example.com','r1@example.com','anti-fraud-v1','confirmed',1,'{}','2026-10-04T01:00:00.000Z','v1','{}','sub-r1','2026-10-04T01:00:00.000Z','2026-10-04T01:00:00.000Z')`;
 test('寄信：CC 設定錯誤這類本機問題直接標為失敗，不重試也不要求核對供應商',async()=>{
@@ -123,4 +134,11 @@ test('網站網址：第一個位址為準，只有 workers.dev 會被正式網�
  assert.equal(await run('https://events.example.org/admin/','https://app.example.workers.dev/admin/'),'https://events.example.org','正式網域不被 workers.dev 蓋掉');
  assert.equal(await run('http://localhost:8787/admin/'),undefined,'本機位址不記錄');
  assert.equal(await run('https://a.example.org/admin/'),'https://a.example.org');
+});
+
+test('網站網址：儲存的值壞掉時，下一次管理員登入的網址會取代它',async()=>{
+ const e=env({SITE_URL:''});
+ e.sqlite.prepare("INSERT INTO app_secrets VALUES('site_origin','not a url','2026-01-01T00:00:00.000Z')").run();
+ await rememberOrigin(e,new URL('https://a.example.org/admin/'));
+ assert.equal(e.sqlite.prepare("SELECT value FROM app_secrets WHERE key='site_origin'").get().value,'https://a.example.org');
 });

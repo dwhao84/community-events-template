@@ -2,6 +2,12 @@ import {esc,dateLabel} from './shared.js';
 
 const time=value=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
 
+// Event card: lead = nearest session that is not cancelled (falls back to the first one), rest = other upcoming ones, past = ended.
+export function splitSessions(sessions,now=Date.now()){
+ const upcoming=sessions.filter(s=>Date.parse(s.ends_at)>=now),past=sessions.filter(s=>Date.parse(s.ends_at)<now),lead=upcoming.find(s=>s.status!=='cancelled')||upcoming[0];
+ return {lead,rest:upcoming.filter(s=>s!==lead),past};
+}
+
 export function sessionScheduleLabel(session){
  const start=Date.parse(session.starts_at),end=Date.parse(session.ends_at);
  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return '';
