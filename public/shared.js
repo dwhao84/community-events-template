@@ -1,4 +1,5 @@
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const progressPercent=(done,total)=>total>0?Math.min(100,done/total*100):100;
 export const statusLabel=s=>({pending:'待確認',confirmed:'已確認',waitlisted:'候補',cancelled:'已取消',processing:'處理中',accepted:'供應商已接受',delivered:'已送達',bounced:'退信',failed:'失敗',unknown:'結果不明',published:'已發布',draft:'草稿',hidden:'隱藏',removed:'已移除'})[s]||s;
 export const dateLabel=v=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',weekday:'short',year:'numeric'}).format(new Date(v));
 export async function api(path,{method='GET',body,headers={}}={}) {

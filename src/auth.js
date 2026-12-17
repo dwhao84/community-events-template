@@ -92,7 +92,7 @@ async function bootstrapLogin(env,email,password){
  return true;
 }
 // Unknown emails still pay for one PBKDF2 check so response time does not reveal which emails are admins.
-let dummy;const dummyHash=()=>dummy??=hashPassword('timing-dummy-password');
+let dummy;const dummyHash=()=>dummy??=hashPassword('timing-dummy-password').catch(error=>{dummy=undefined;throw error;});
 export async function login(req,env,b){
  if(accessMode(env))fail(400,'這個網站使用 Cloudflare Access 登入');
  await rateLimit(req,env,'admin-login',8);

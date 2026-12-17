@@ -27,5 +27,5 @@ export async function runtimeEnv(env,url){
 export async function rememberOrigin(env,url){
  if(env.SITE_URL||url.protocol!=='https:'||local(url.hostname))return;
  // First address wins; only a workers.dev address gives way to a real domain, so switching hosts never rewrites email links.
- try{const now=(await stored(env.DB)).site_origin,dev=o=>/\.workers\.dev$/.test(new URL(o).hostname);if(!now||dev(now)&&!dev(url.origin))await setStored(env.DB,'site_origin',url.origin);}catch{/* migration not applied yet */}
+ try{const now=(await stored(env.DB)).site_origin,dev=o=>/\.workers\.dev$/.test(new URL(o).hostname),valid=o=>{try{return new URL(o).origin===o;}catch{return false;}};if(!now||!valid(now)||dev(now)&&!dev(url.origin))await setStored(env.DB,'site_origin',url.origin);}catch{/* migration not applied yet */}
 }

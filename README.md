@@ -216,7 +216,7 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 
    其他保護用的秘密（報名速率限制、課程回饋連結簽章）由網站自動產生並存在資料庫，不用自己想。報名防護（Turnstile）與寄信（Resend）的金鑰之後再到 Worker 的 Settings → Variables and Secrets 加上。
 3. 部署完成後，繼續下面的「第一次登入後台」。不用修改任何檔案：社區名稱、標語、連結都在後台改。
-4. 選用：有自訂網域時，建議在你 repo 的 `wrangler.jsonc` 填入 `SITE_URL`（push 後會自動重新部署）。沒填時，網站會用管理員登入後台時的網址當作正式網址（例如寄提醒信裡的連結）。
+4. 選用：有自訂網域時，建議在你 repo 的 `wrangler.jsonc` 填入 `SITE_URL`（push 後會自動重新部署）。沒填時，網站會用管理員登入後台時的網址當作正式網址（例如寄提醒信裡的連結）；之後若換網域，要把 `SITE_URL` 改成新網域，否則信件連結仍會用舊網址。
 
 ### 第一次登入後台（兩種方法都需要）
 

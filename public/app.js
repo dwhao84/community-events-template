@@ -1,6 +1,6 @@
 import "./site.js";
 import {signaturePad} from './signature.js';
-import {eventNotesMarkup} from './schedule.js';
+import {eventNotesMarkup,splitSessions} from './schedule.js';
 import {initAnalytics,track,observeContent,errorType} from './analytics.js';
 initAnalytics();
 import {esc,api,fieldMarkup,readAnswers,toast,statusLabel,dateLabel,calendarMenu,feeBadge} from './shared.js';
@@ -76,7 +76,7 @@ function syncFeaturedActivity(events){
 async function load(){
  updateMascotRegistration('loading');
  try{data=await api('/api/public');updateMascotRegistration('ready');renderBanners(data.banners);syncFeaturedActivity(data.events);document.querySelector('#events').innerHTML=data.events.length?data.events.map(e=>{
-  const upcoming=e.sessions.filter(s=>Date.parse(s.ends_at)>=Date.now()),past=e.sessions.filter(s=>Date.parse(s.ends_at)<Date.now()),lead=upcoming.find(s=>s.status!=='cancelled')||upcoming[0],rest=upcoming.filter(s=>s!==lead);
+  const {lead,rest,past}=splitSessions(e.sessions);
   const galleryPhotos=e.photos.filter(p=>p.id!==e.cover_photo_id);
   const sessions=`${[lead].map(s=>s&&sessionMarkup(s,e.title)).join('')}${rest.length?`<details><summary>更多場次（${rest.length}）</summary>${rest.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${past.length?`<details><summary>過往活動（${past.length}）</summary>${past.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${!e.sessions.length?'<p>場次準備中，敬請期待。</p>':''}`;
   const gallery=galleryPhotos.length?`<div class="gallery" aria-label="活動照片">${galleryPhotos.map(p=>`<button class="photo-button" data-id="${esc(p.id)}" data-caption="${esc(p.caption)}" aria-label="放大${esc(p.caption||'活動照片')}"><img src="/media/${esc(p.id)}?thumb=1" alt="${esc(p.caption||'活動照片')}" loading="lazy"></button>`).join('')}</div>`:'';
