@@ -144,7 +144,7 @@ async function onsiteAPI(db,admin,url,method,b,now,need){
  if(typeof b.submission_id!=='string'||! /^[a-f0-9-]{36}$/i.test(b.submission_id))fail(400,'提交識別格式錯誤');
  const retry=await one(db,'SELECT id,session_id,registration_source FROM registrations WHERE submission_id=?',b.submission_id);
  if(retry){if(retry.session_id!==sid||retry.registration_source!=='onsite')fail(409,'提交識別已使用');return {...await checkinDetail(db,retry.id),status:'confirmed',registered:true};}
- if(!cfg.operating_ready||!s.onsite_open||s.status!=='published'||s.event_status!=='published'||s.ends_at<=now||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date(s.starts_at))!==new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date(now)))fail(409,'此場次目前未開放現場報名');
+ if(!cfg.operating_ready||!s.onsite_open||s.status!=='published'||s.event_status!=='published'||s.ends_at<=now||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date(s.starts_at))!==new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date(now))&&s.starts_at>now)fail(409,'此場次目前未開放現場報名');
  if(b.form_id!==s.onsite_form_id||b.privacy_version!==privacy.version)fail(409,'表單或個資說明已更新，請重新閱讀並同意',{reload:true});
  if(b.privacy_consent!==true||b.participation_consent!==true)fail(400,'請勾選個資同意與參與聲明');
  const input=attendeeInput(b,100),email=normalizeEmail(b.email);
@@ -248,8 +248,10 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   if(s.registration_open && !formId && !e.default_form_id)fail(400,'請先發布報名表');
   const sid=id||uid();const rev=id?old.revision+1:1;
   const args=[s.starts_at,s.ends_at,s.timezone,s.location,s.capacity,s.fee,s.fee_type,s.fee_amount,s.fee_note,s.max_seats_per_registration,s.supplies,s.status,s.registration_open,s.opens_at,s.closes_at,formId,s.reminder_enabled,s.reminder_time,s.reminder_at,rev,now];
-  const query=id?'UPDATE event_sessions SET starts_at=?,ends_at=?,timezone=?,location=?,capacity=?,fee=?,fee_type=?,fee_amount=?,fee_note=?,max_seats_per_registration=?,supplies=?,status=?,registration_open=?,opens_at=?,closes_at=?,form_id=?,reminder_enabled=?,reminder_time=?,reminder_at=?,revision=?,updated_at=? WHERE id=?':`INSERT INTO event_sessions(starts_at,ends_at,timezone,location,capacity,fee,fee_type,fee_amount,fee_note,max_seats_per_registration,supplies,status,registration_open,opens_at,closes_at,form_id,reminder_enabled,reminder_time,reminder_at,revision,updated_at,id,event_id,created_at) VALUES(${Array(24).fill('?').join(',')})`;
-  await db.batch([stmt(db,query,...args,sid,...(id?[]:[eid,now])),audit(db,admin.email,id?'session.update':'session.create',sid,{revision:rev,status:s.status})]);return {id:sid};
+  const query=id?'UPDATE event_sessions SET starts_at=?,ends_at=?,timezone=?,location=?,capacity=?,fee=?,fee_type=?,fee_amount=?,fee_note=?,max_seats_per_registration=?,supplies=?,status=?,registration_open=?,opens_at=?,closes_at=?,form_id=?,reminder_enabled=?,reminder_time=?,reminder_at=?,revision=?,updated_at=? WHERE id=? AND revision=?':`INSERT INTO event_sessions(starts_at,ends_at,timezone,location,capacity,fee,fee_type,fee_amount,fee_note,max_seats_per_registration,supplies,status,registration_open,opens_at,closes_at,form_id,reminder_enabled,reminder_time,reminder_at,revision,updated_at,id,event_id,created_at) VALUES(${Array(24).fill('?').join(',')})`;
+  const saved=await db.batch([stmt(db,query,...args,sid,...(id?[old.revision]:[eid,now])),audit(db,admin.email,id?'session.update':'session.create',sid,{revision:rev,status:s.status})]);
+  // revision guard: someone else saved this session after it was loaded.
+  if(id&&!saved[0]?.meta?.changes)fail(409,'場次剛剛被其他人修改，請重新載入後再儲存');return {id:sid};
  }
  if(resource==='forms'){
   need('events');if(method==='GET')return all(db,'SELECT * FROM form_versions WHERE event_id=? ORDER BY version DESC',url.searchParams.get('event_id'));

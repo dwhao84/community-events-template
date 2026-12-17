@@ -11,7 +11,7 @@ export async function verifyAccess(token,env,fetcher=fetch) {
   const h=JSON.parse(new TextDecoder().decode(decode(parts[0])));const p=JSON.parse(new TextDecoder().decode(decode(parts[1])));
   if(h.alg!=='RS256'||typeof h.kid!=='string'||p.iss!==`https://${domain}`||!Array.isArray(p.aud)||!p.aud.includes(env.ACCESS_AUD)||!Number.isFinite(p.exp)||p.exp<=Date.now()/1000||p.nbf&&p.nbf>Date.now()/1000||!p.email) throw Error();
   let c=cache.get(domain);
-  if(!c||c.until<Date.now()||!c.keys.some(k=>k.kid===h.kid)) {const res=await fetcher(`https://${domain}/cdn-cgi/access/certs`);if(!res.ok)throw Error();c={keys:(await res.json()).keys,until:Date.now()+300000};cache.set(domain,c);}
+  if(!c||c.until<Date.now()||!c.keys.some(k=>k.kid===h.kid)&&Date.now()-c.at>60000) {const res=await fetcher(`https://${domain}/cdn-cgi/access/certs`);if(!res.ok)throw Error();c={keys:(await res.json()).keys,at:Date.now(),until:Date.now()+300000};cache.set(domain,c);}
   const jwk=c.keys.find(k=>k.kid===h.kid);if(!jwk)throw Error();
   const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
   if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(parts[2]),new TextEncoder().encode(parts.slice(0,2).join('.'))))throw Error();
@@ -91,6 +91,8 @@ async function bootstrapLogin(env,email,password){
  await bootstrapAdmin(env,email);
  return true;
 }
+// Unknown emails still pay for one PBKDF2 check so response time does not reveal which emails are admins.
+let dummy;const dummyHash=()=>dummy??=hashPassword('timing-dummy-password');
 export async function login(req,env,b){
  if(accessMode(env))fail(400,'這個網站使用 Cloudflare Access 登入');
  await rateLimit(req,env,'admin-login',8);
@@ -98,7 +100,7 @@ export async function login(req,env,b){
  if(!emailValid(email)||!password)fail(400,'請輸入 Email 和密碼');
  await rateLimit(req,env,'admin-login:'+email,5);
  const account=await one(env.DB,'SELECT password_hash FROM admin_accounts WHERE email=?',email);
- const ok=await bootstrapLogin(env,email,password)||(account&&await verifyPassword(password,account.password_hash));
+ const ok=await bootstrapLogin(env,email,password)||(await verifyPassword(password,account?.password_hash||await dummyHash())&&!!account);
  if(!ok)fail(401,'Email 或密碼錯誤');
  if(!(await one(env.DB,'SELECT 1 AS ok FROM admin_permissions WHERE email=? LIMIT 1',email)))fail(403,'尚未授予管理權限');
  const token=randomToken(32),now=new Date();
