@@ -264,3 +264,13 @@ test('線上報名逐位填寫簽到欄位；伺服器驗證列數與選項，�
  assert.equal(e.sqlite.prepare('SELECT count(*) n FROM checkins').get().n,0);
  assert.throws(()=>e.sqlite.exec("UPDATE registrations SET participants_json='{}' WHERE id='r1'"));
 });
+
+test('跨過午夜仍在進行的場次可以現場報名，尚未開始且不同日的場次不行',async()=>{
+ const {e,body}=await onsiteEnv(),now=Date.now(),day=86400000,taipeiMidnight=Math.floor((now+8*3600000)/day)*day-8*3600000;
+ const set=(a,b)=>e.sqlite.prepare('UPDATE event_sessions SET starts_at=?,ends_at=? WHERE id=?').run(new Date(a).toISOString(),new Date(b).toISOString(),body.session_id);
+ set(now+day,now+day+3600000);
+ await rejects(call(e,onsitePermissions,'POST','checkins/onsite',{...body,submission_id:crypto.randomUUID()}),409);
+ set(taipeiMidnight-3600000,now+3600000);
+ const r=await call(e,onsitePermissions,'POST','checkins/onsite',body);
+ assert.equal(r.status,'confirmed');assert.equal(r.seats,2);
+});
