@@ -11,5 +11,5 @@ export function signaturePad(canvas,initial=[]){
  canvas.onpointermove=e=>{if(active!==e.pointerId)return;const line=strokes.at(-1);if(line.length<1000&&JSON.stringify(strokes).length<18000)line.push(point(e).map(n=>Math.round(n*1000)/1000));paintSignature(canvas,strokes);};
  canvas.onpointerup=canvas.onpointercancel=e=>{if(active===e.pointerId)active=null;};
  paintSignature(canvas,strokes);
- return {read:()=>structuredClone(strokes),clear:()=>{strokes=[];paintSignature(canvas,strokes);},undo:()=>{strokes.pop();paintSignature(canvas,strokes);}};
+ return {read:()=>structuredClone(strokes),clear:()=>{active=null;strokes=[];paintSignature(canvas,strokes);},undo:()=>{active=null;strokes.pop();paintSignature(canvas,strokes);}};
 }
