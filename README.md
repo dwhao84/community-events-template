@@ -4,6 +4,16 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dwhao84/community-events-template)
 
+## 三步驟上線（新手最快）
+
+不用安裝任何東西、不用打指令。需要一個免費的 Cloudflare 帳號和一個 GitHub 帳號。
+
+1. **按上方「Deploy to Cloudflare」按鈕**，登入 Cloudflare 與 GitHub，填兩個欄位：管理員 Email、第一次登入用的密碼（至少 10 個字元，要改掉範例文字）。等部署完成，記下網站網址。
+2. **打開 `<你的網址>/admin/` 登入**，用剛才的 Email 和密碼；畫面會請你改成只有你知道的新密碼。
+3. **在後台設定並建立第一個活動**：依序「網站基本資料」、「網站外觀」、「首頁 Banner」，再用「新增活動」精靈建立活動、開放報名。
+
+卡住了？看下方「開始使用」的細節，或 [`docs/setup-guide.md`](docs/setup-guide.md)。想要 AI 助理一步步帶著做，見「方法一」。第一次啟用 R2 圖片儲存時，Cloudflare 可能要求綁定付款方式，免費額度內不收費。
+
 ## 可以做什麼
 
 **住戶端**
