@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {devVarsFrom,taipeiDate,sampleSpec,SAMPLE_ID} from '../scripts/setup-local.mjs';
@@ -53,11 +55,13 @@ test('部署前檢查：Node 低於 22.13 會被擋下',()=>{
  for(const v of ['v22.13.0','v22.20.1','v24.0.0','25.6.1'])assert.equal(nodeTooOld(v),false,v);
 });
 
-test('deploy:first：沒有管理員 Email 時直接停下，不會先部署一個沒人能登入的網站',()=>{
+test('deploy:first：沒有管理員 Email 時直接停下，不會先部署一個沒人能登入的網站',(t)=>{
  const answers=new URL('../.local/setup-answers.json',import.meta.url);
  let saved='';try{saved=readFileSync(answers,'utf8');}catch{}
- if(/"adminEmail"\s*:\s*"[^"]/.test(saved))return;// 這台電腦已有問卷答案，會直接使用其中的 Email
- const r=spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/deploy-bootstrap.mjs',import.meta.url)),'--yes'],{input:'',encoding:'utf8',env:{...process.env,ADMIN_BOOTSTRAP_EMAIL:''}});
+ if(/"adminEmail"\s*:\s*"[^"]/.test(saved))return t.skip('這台電腦已有問卷答案，會直接使用其中的 Email');
+ // 就算停下的檢查日後失效，子行程也沒有 wrangler／npx／sqlite3 和登入資訊，不可能真的部署
+ const empty=mkdtempSync(join(tmpdir(),'deploy-test-')),env={PATH:dirname(process.execPath),HOME:empty,USERPROFILE:empty,XDG_CONFIG_HOME:empty,ADMIN_BOOTSTRAP_EMAIL:''};
+ const r=spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/deploy-bootstrap.mjs',import.meta.url)),'--yes'],{input:'',encoding:'utf8',env});
  assert.notEqual(r.status,0);assert.match(r.stderr,/--admin-email/);assert.doesNotMatch(r.stdout,/1\/7/,'要在開始任何檢查或部署之前停下');
 });
 
