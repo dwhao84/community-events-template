@@ -262,6 +262,7 @@ export async function adminAPI(req,env,admin,url,parts,b) {
  if(resource==='sessions'){
   need('events');if(method==='GET')return all(db,sessionQuery+(id?' WHERE s.id=?':url.searchParams.has('event_id')?' WHERE s.event_id=?':'')+' ORDER BY s.starts_at',...(id?[id]:url.searchParams.has('event_id')?[url.searchParams.get('event_id')]:[]));
   const old=id?await requiredRow(db,'event_sessions',id):{};const eid=old.event_id||b.event_id;const e=await requiredRow(db,'events',eid);
+  if(id&&b.revision!==undefined&&b.revision!==old.revision)fail(409,'這個場次在您開啟後已被其他人修改，請關閉視窗後重新開啟，再修改一次');
   const s=sessionInput(b,old,e);if(s.registration_open&&!cfg.operating_ready)fail(400,'請先完成營運與個資設定');
   const formId=s.form_id||null;if(formId){const f=await one(db,"SELECT id FROM form_versions WHERE id=? AND event_id=? AND status='published'",formId,eid);if(!f)fail(400,'請選擇此活動的已發布表單');}
   if(s.registration_open && !formId && !e.default_form_id)fail(400,'請先發布報名表');
