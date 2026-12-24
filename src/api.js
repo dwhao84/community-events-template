@@ -46,6 +46,17 @@ export async function publicForm(env,id) {
  const form=await requiredRow(env.DB,'form_versions',s.active_form_id);if(form.status!=='published')fail(404,'表單尚未發布');
  const cfg=await settings(env.DB);return {turnstile_site_key:turnstileSiteKey(env),session:s,form:{id:form.id,version:form.version,handwritten_name:true,participants:{max:participantRowLimit,age_groups:ageGroups,genders,identities:site.identities},fields:JSON.parse(form.fields_json).map(f=>f.id==='name'?{...f,label:'請幫我填寫真實姓名',placeholder:'請填寫真實姓名'}:f.id==='participant_count'?{...f,max:Math.min(f.max??100000,s.max_seats_per_registration)}:f)},privacy:{version:cfg.privacy_version+':signin-fields-v1',summary:cfg.privacy_summary+' 您可手寫姓名，筆跡將用於報名核對及活動簽到表；每位參加者的姓名、大人／小孩、性別與身分用於製作活動簽到表。',body:cfg.privacy_body+'\n手寫姓名筆跡與報名資料一併保存，用於活動報名核對；實際到場後可帶入簽到表。亦可選擇鍵盤輸入姓名。\n每位參加者的姓名、大人／小孩、性別與身分（'+site.identities.join('、')+'）僅用於本場活動簽到表與名冊留存；性別、大人／小孩與身分可留空。',statement:cfg.participation_statement}};
 }
+// Mail that really goes out; without it the screen is the only place to tell someone they already registered.
+const mailLive=env=>env.MAIL_MODE==='resend'&&!!env.RESEND_API_KEY&&!!env.MAIL_FROM;
+// With mail on, new, repeated and duplicate submissions look the same: the code goes to the mailbox owner, never to whoever typed the address.
+const registered=(env,r)=>mailLive(env)?{status:r.status,seats:r.seats,by_mail:true}:{code:r.code,status:r.status,seats:r.seats};
+async function duplicateRegistration(env,existing,id,seats){
+ if(!mailLive(env))fail(409,'此 Email 已報名此場次，請查看確認信或聯絡主辦方');
+ // The owner gets their existing registration by mail, at most once a day.
+ const now=nowISO();await stmt(env.DB,"INSERT OR IGNORE INTO email_jobs(id,registration_id,session_id,kind,unique_key,due_at,created_at,updated_at) VALUES(?,?,?,'receipt',?,?,?,?)",uid(),existing.id,id,`duplicate:${existing.id}:${now.slice(0,10)}`,now,now,now).run();
+ const room=await one(env.DB,"SELECT capacity-(SELECT COALESCE(SUM(seats),0) FROM registrations WHERE session_id=? AND status IN('pending','confirmed')) free FROM event_sessions WHERE id=?",id,id);
+ return registered(env,{status:seats<=room.free?'pending':'waitlisted',seats});
+}
 export async function register(req,env,id,b) {
  await rateLimit(req,env,'registration',12);
  if(env.APP_ENV==='production'&&!env.RATE_SALT)fail(503,'報名服務尚未設定');
@@ -61,12 +72,16 @@ export async function register(req,env,id,b) {
  if(seats>s.max_seats_per_registration)fail(400,`每筆報名最多 ${s.max_seats_per_registration} 位，人數較多請分開報名或洽主辦方`,{participant_count:`每筆最多 ${s.max_seats_per_registration} 位`});
  const participants=participantsInput(b.participants,seats);
  // A retried submission that already succeeded returns its result without a second (single-use) Turnstile token.
- const retried=await one(env.DB,"SELECT code,status,seats FROM registrations WHERE session_id=? AND submission_id=? AND status<>'cancelled'",id,b.submission_id);if(retried)return retried;
+ const retried=await one(env.DB,"SELECT code,status,seats FROM registrations WHERE session_id=? AND submission_id=? AND status<>'cancelled'",id,b.submission_id);if(retried)return registered(env,retried);
+ // The same limits the database enforces, checked before the Email is looked up: a refused submission must not reveal who registered.
+ const at=nowISO();if(s.starts_at<=at||s.opens_at&&s.opens_at>at||s.closes_at&&s.closes_at<=at)fail(409,'此場次目前不在報名時間內');
+ const used=await one(env.DB,'SELECT session_id,normalized_email FROM registrations WHERE submission_id=?',b.submission_id);
+ if(used&&(used.session_id!==id||used.normalized_email!==email))fail(409,'這次提交已處理過，請重新開啟報名表');
  await verifyTurnstile(req,env,b.turnstile_token);
  const existing=await one(env.DB,'SELECT * FROM registrations WHERE session_id=? AND normalized_email=?',id,email);
  if(existing && existing.status!=='cancelled') {
-  if(existing.submission_id===b.submission_id)return {code:existing.code,status:existing.status,seats:existing.seats};
-  fail(409,'此 Email 已報名此場次，請查看確認信或聯絡主辦方');
+  if(existing.submission_id===b.submission_id)return registered(env,existing);
+  return duplicateRegistration(env,existing,id,seats);
  }
  const now=nowISO(),rid=existing?.id||uid(),code=existing?.code||'DN-'+uid().slice(0,8).toUpperCase();
  const values=[answers.name||'',answers.email,email,form.id,JSON.stringify(answers),now,privacy.version,JSON.stringify(privacy),b.submission_id,seats,nameSignature,participants];
@@ -75,9 +90,9 @@ export async function register(req,env,id,b) {
  } else {
   try {await stmt(env.DB,`INSERT INTO registrations(id,session_id,code,name,email,normalized_email,form_id,answers_json,consent_at,consent_version,consent_json,submission_id,seats,name_signature_json,participants_json,status,created_at,updated_at)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ?+(SELECT COALESCE(SUM(seats),0) FROM registrations WHERE session_id=? AND status IN('pending','confirmed'))<=(SELECT capacity FROM event_sessions WHERE id=?) THEN 'pending' ELSE 'waitlisted' END,?,?`,rid,id,code,...values,seats,id,id,now,now).run();}
-  catch(error){const duplicate=await one(env.DB,'SELECT code,status,seats,submission_id FROM registrations WHERE session_id=? AND normalized_email=?',id,email);if(duplicate?.submission_id===b.submission_id)return {code:duplicate.code,status:duplicate.status,seats:duplicate.seats};throw error;}
+  catch(error){const duplicate=await one(env.DB,'SELECT id,code,status,seats,submission_id FROM registrations WHERE session_id=? AND normalized_email=?',id,email);if(duplicate?.submission_id===b.submission_id)return registered(env,duplicate);if(duplicate&&duplicate.status!=='cancelled')return duplicateRegistration(env,duplicate,id,seats);throw error;}
  }
- const saved=await one(env.DB,'SELECT code,status,seats FROM registrations WHERE id=?',rid);return saved;
+ const saved=await one(env.DB,'SELECT code,status,seats FROM registrations WHERE id=?',rid);return registered(env,saved);
 }
 function sessionInput(b,old={},event) {
  const s={...old,...b};s.starts_at=iso(s.starts_at);s.ends_at=iso(s.ends_at);if(s.ends_at<=s.starts_at)fail(400,'結束時間須晚於開始時間');

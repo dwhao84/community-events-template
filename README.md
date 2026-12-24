@@ -391,7 +391,7 @@ AI 會依 [`.agents/skills/first-launch/SKILL.md`](.agents/skills/first-launch/S
 ### 注意事項
 
 - 第一次啟用 R2 時，Cloudflare 會要求綁定信用卡。免費額度內不會扣款，建議到 Billing 開啟用量通知。
-- 不寄 Email 也能正常使用網站：住戶在報名成功頁就能看到報名編號，也能加入行事曆。
+- 不寄 Email 也能正常使用網站：住戶在報名成功頁就能看到報名編號，也能加入行事曆。開始寄信後，報名編號改為只寄到住戶的 Email，畫面不再顯示，避免有人用別人的 Email 查出對方是否報名；重複報名時不會多一筆，本人會收到原本報名的通知（每天最多一封）。
 - 價格查核日期為 2026 年 11 月，之後以官方頁面為準：[Workers](https://developers.cloudflare.com/workers/platform/pricing/)、[D1](https://developers.cloudflare.com/d1/platform/pricing/)、[R2](https://developers.cloudflare.com/r2/pricing/)、[Zero Trust](https://www.cloudflare.com/plans/zero-trust-services/)、[Resend](https://resend.com/pricing)、[Cloudflare 網域](https://domains.cloudflare.com/)。
 
 ## 圖片尺寸
