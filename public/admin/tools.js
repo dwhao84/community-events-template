@@ -116,7 +116,7 @@ const toLocal=v=>localValue(v),toUTC=v=>utcValue(v);
 
 // ---------- Home banners ----------
 export async function bannersPage(content,ctx){
- const [list,events]=await Promise.all([api('/api/admin/banners'),api('/api/admin/events')]);
+ const [list,{events}]=await Promise.all([api('/api/admin/banners'),api('/api/admin/lookup')]);
  const eventName=id=>events.find(e=>e.id===id)?.title||'（活動已刪除）';
  content.innerHTML=`<div class="notice">首頁輪播圖依下列順序顯示。圖片依原比例完整呈現；含文字的海報也不會被裁切。<strong>下架</strong>只是暫停顯示，<strong>刪除</strong>會移除 Banner 與未再使用的圖片檔。</div>
  <div class="toolbar"><span>${list.length} 個 Banner</span><button class="button" id="new-banner">＋ 新增 Banner</button></div>

@@ -249,6 +249,11 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   if(['privacy_body','privacy_summary','participation_statement'].some(k=>patch[k]!==undefined&&patch[k]!==cfg[k])&&patch.privacy_version===cfg.privacy_version)fail(400,'告知內容修改時須更新版本');
   await db.batch([...Object.entries(patch).map(([k,v])=>stmt(db,'INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v))),audit(db,admin.email,'settings.update','settings',{keys:Object.keys(patch)})]);return {ok:true};
  }
+ // Names only, so the registration and photo pages work without the events permission (which also allows editing and deleting).
+ if(resource==='lookup'){
+  const may=m=>admin.permissions.includes(m)&&cfg.modules?.[m]!==false;if(!['events','registrations','photos'].some(may))fail(403,'權限不足');
+  return {events:await all(db,'SELECT id,title FROM events WHERE deleted_at IS NULL ORDER BY created_at DESC'),sessions:may('events')||may('registrations')?await all(db,'SELECT id,event_id,starts_at,location FROM event_sessions ORDER BY starts_at'):[]};
+ }
  if(resource==='events'){
   need('events');if(method==='GET')return id?requiredRow(db,'events',id):all(db,`SELECT * FROM events WHERE deleted_at IS ${url.searchParams.get('deleted')==='1'?'NOT NULL':'NULL'} ORDER BY created_at DESC`);
   if(id==='quick'&&method==='POST')return quickEvent(db,admin,b,cfg,(x,o,e)=>sessionInput(x,o,e));

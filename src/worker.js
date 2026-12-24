@@ -63,7 +63,7 @@ export async function handle(req,configured) {
     if(!['GET','POST','PATCH','PUT'].includes(method))fail(405,'不支援此方法');
     // Reject writes on read-only endpoints and unexpected extra path segments.
     // Administrative links are only for signed-in admins; the data lives outside public/ so static assets can never serve it.
-    const readOnly=['me','audit'];if(readOnly.includes(p[2])&&method!=='GET')fail(405,'不支援此方法');
+    const readOnly=['me','audit','lookup'];if(readOnly.includes(p[2])&&method!=='GET')fail(405,'不支援此方法');
     const result=await adminAPI(req,env,admin,url,p.slice(2),b);if(method!=='GET')await forgetPublic(env.DB,url.origin);return secure(response(result),true);
    }
    const b=hasBody?await jsonBody(req):{};
