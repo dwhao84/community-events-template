@@ -71,10 +71,19 @@ export function validateAnswers(fields,raw) {
 }
 export function csvCell(v) {let s=typeof v==='object'?JSON.stringify(v):String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
 export async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');}
-export async function rateLimit(req,env,scope,limit=15) {
- const minute=Math.floor(Date.now()/60000); const ip=req.headers.get('cf-connecting-ip')||'local';
- const key=await hash(`${env.RATE_SALT||'local'}:${scope}:${ip}:${minute}`);
- const r=await stmt(env.DB,'INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count',key,new Date(Date.now()+120000).toISOString()).first();
+// One home or phone line gets a whole IPv6 /64, so those addresses count as one visitor; IPv4 (also ::ffff:a.b.c.d) counts in full.
+export function clientNetwork(ip){
+ const s=String(ip||'').trim().toLowerCase();if(!s.includes(':'))return s||'local';
+ const v4=s.match(/^(?:0{0,4}:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/);if(v4)return v4[1];
+ const [head,tail]=s.split('::'),left=head?head.split(':'):[],right=tail?tail.split(':'):[];
+ const groups=tail===undefined?left:[...left,...Array(Math.max(0,8-left.length-right.length)).fill('0'),...right];
+ return groups.slice(0,4).map(g=>g.replace(/^0+(?=.)/,'')).join(':')+'::/64';
+}
+// everyone: count all visitors together (for limits per account); minutes: window length.
+export async function rateLimit(req,env,scope,limit=15,{minutes=1,everyone=false}={}) {
+ const span=minutes*60000,slot=Math.floor(Date.now()/span); const who=everyone?'everyone':clientNetwork(req.headers.get('cf-connecting-ip'));
+ const key=await hash(`${env.RATE_SALT||'local'}:${scope}:${who}:${slot}`);
+ const r=await stmt(env.DB,'INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count',key,new Date((slot+1)*span+60000).toISOString()).first();
  if(r.count>limit) fail(429,'操作太頻繁，請稍後再試');
 }
 export function assertOrigin(req) {if(['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.get('origin')!==new URL(req.url).origin) fail(403,'來源驗證失敗');}
