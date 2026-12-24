@@ -1,6 +1,6 @@
 // Organizer tools added for the template: fees, quick event creation, hide/delete, organizer-entered registrations,
 // statistics, site images, home banners, the block-based About page and the public calendar file.
-import {fail,uid,nowISO,stmt,one,all,settings,audit,text,normalizeEmail,emailValid,validateFields,csvCell,readLimited,hash} from './lib.js';
+import {fail,uid,nowISO,stmt,one,all,settings,audit,text,lineText,normalizeEmail,emailValid,validateFields,csvCell,readLimited,hash} from './lib.js';
 import {imageInfo} from './photos.js';
 import {sessionICS} from './calendar.js';
 import {site,siteURL} from './site.js';
@@ -40,7 +40,7 @@ export function standardFields(maxSeats=10){
 // ---------- Events: quick create, duplicate, hide, delete, restore ----------
 export async function quickEvent(db,admin,b,cfg,sessionInput){
  const now=nowISO(),eid=uid(),fid=uid(),sid=uid();
- const event={title:text(b.title,200),description:text(b.description||'',10000),notes:text(b.notes||'',3000),contact:text(b.contact||'',500)};
+ const event={title:lineText(b.title,200),description:text(b.description||'',10000),notes:text(b.notes||'',3000),contact:text(b.contact||'',500)};
  if(!event.title)fail(400,'請填活動名稱');
  const open=b.open===true;
  if(open&&!cfg.operating_ready)fail(400,'請先到「設定」完成正式個資告知，並開啟營運狀態，才能開放報名');

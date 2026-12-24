@@ -9,6 +9,8 @@ export const run = (db,sql,...args) => stmt(db,sql,...args).run();
 export const normalizeEmail = v => String(v || '').trim().toLowerCase();
 export const emailValid = v => typeof v==='string' && v.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const text = (v,max=1000) => typeof v==='string' && v.length<=max ? v.trim() : fail(400,`文字欄位最多 ${max} 字`);
+// Names that end up in mail subjects and generated SQL comments must stay on one line.
+export const lineText=(v,max)=>{const t=text(v,max);if(/[\r\n]/.test(t))fail(400,'名稱不可換行');return t;};
 export const escapeHTML = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const statusLabel = s => ({pending:'待確認',confirmed:'已確認',waitlisted:'候補',cancelled:'已取消'})[s]||s;
 export const dateLabel = value => new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'full',timeStyle:'short'}).format(new Date(value));
