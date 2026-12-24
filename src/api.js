@@ -254,7 +254,7 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   if(id==='quick'&&method==='POST')return quickEvent(db,admin,b,cfg,(x,o,e)=>sessionInput(x,o,e));
   if(id&&action){const e=await requiredRow(db,'events',id);
    if(action==='hide')return setHidden(db,admin,e,b.hidden);if(action==='delete')return deleteEvent(db,admin,e,b);if(action==='restore')return restoreEvent(db,admin,e);if(action==='duplicate')return duplicateEvent(db,admin,e);fail(404,'找不到 API');}
-  if(!id){const eid=uid();const title=lineText(b.title,200);if(!title)fail(400,'請填活動名稱');await db.batch([stmt(db,'INSERT INTO events(id,title,description,created_at,updated_at) VALUES(?,?,?,?,?)',eid,title,text(b.description||'',10000),now,now),audit(db,admin.email,'event.create',eid)]);return {id:eid};}
+  if(!id){const eid=uid();const title=lineText(b.title,200);if(!title)fail(400,'請填活動名稱');await db.batch([stmt(db,'INSERT INTO events(id,title,description,notes,contact,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',eid,title,text(b.description||'',10000),text(b.notes||'',3000),text(b.contact||'',500),now,now),audit(db,admin.email,'event.create',eid)]);return {id:eid};}
   const e=await requiredRow(db,'events',id);if(e.deleted_at)fail(409,'此活動已刪除，請先復原');const status=b.status??e.status;if(!['draft','published','cancelled'].includes(status))fail(400,'活動狀態錯誤');
   const title=b.title===undefined||b.title===null?e.title:lineText(b.title,200);if(!title)fail(400,'請填活動名稱');
   await db.batch([stmt(db,'UPDATE events SET title=?,description=?,notes=?,contact=?,status=?,updated_at=? WHERE id=?',title,text(b.description??e.description,10000),text(b.notes??e.notes,3000),text(b.contact??e.contact,500),status,now,id),audit(db,admin.email,'event.update',id,{status})]);return {ok:true};
