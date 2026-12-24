@@ -16,8 +16,12 @@ export function sortByDate(events,now=Date.now()){
  const key=e=>{const next=e.sessions.filter(s=>s.status==='published'&&Date.parse(s.ends_at)>=now).map(s=>Date.parse(s.starts_at));const last=e.sessions.map(s=>Date.parse(s.starts_at)).filter(Number.isFinite);return next.length?[0,Math.min(...next)]:[1,last.length?-Math.max(...last):Number.MAX_SAFE_INTEGER];};
  const keys=new Map(events.map(e=>[e,key(e)]));return events.sort((a,b)=>{const x=keys.get(a),y=keys.get(b);return x[0]-y[0]||x[1]-y[1];});
 }
+export const pastEventLimit=20;
 export async function publicData(env) {
- const cfg=await settings(env.DB);const events=await all(env.DB,"SELECT id,title,description,cover_photo_id,notes,contact FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
+ const cfg=await settings(env.DB);const listed=await all(env.DB,"SELECT id,title,description,cover_photo_id,notes,contact,(SELECT MAX(ends_at) FROM event_sessions s WHERE s.event_id=events.id AND s.status IN('published','cancelled')) last_end FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
+ // Everything upcoming (or without sessions yet) plus the most recent past events: the cost per read must not grow with the archive.
+ const now=nowISO(),past=new Set(listed.filter(e=>e.last_end&&e.last_end<now).sort((a,b)=>b.last_end.localeCompare(a.last_end)).slice(pastEventLimit));
+ const events=listed.filter(e=>!past.has(e));for(const e of events)delete e.last_end;
  for(const e of events){
   e.sessions=await all(env.DB,sessionQuery+" WHERE s.event_id=? AND s.status IN('published','cancelled') ORDER BY starts_at",e.id);
   e.photos=await all(env.DB,"SELECT p.id,p.session_id,p.caption,p.width,p.height FROM event_photos p LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.event_id=? AND p.status='published' AND (p.session_id IS NULL OR s.status='published') ORDER BY p.sort_order,p.created_at",e.id);

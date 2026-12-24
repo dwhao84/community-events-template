@@ -3,6 +3,7 @@ import {authenticate,accessMode,authStatus,login,logout} from './auth.js';
 import {runtimeEnv,rememberOrigin} from './runtime.js';
 import {publicData,publicForm,register,adminAPI} from './api.js';
 import {media} from './photos.js';
+import {cachedPublic,forgetPublic} from './public-cache.js';
 import {webhook,processJobs} from './mail.js';
 import {feedbackPublic} from './feedback.js';
 import {quizPublic} from './quiz.js';
@@ -63,15 +64,15 @@ export async function handle(req,configured) {
     // Reject writes on read-only endpoints and unexpected extra path segments.
     // Administrative links are only for signed-in admins; the data lives outside public/ so static assets can never serve it.
     const readOnly=['me','audit'];if(readOnly.includes(p[2])&&method!=='GET')fail(405,'不支援此方法');
-    const result=await adminAPI(req,env,admin,url,p.slice(2),b);return secure(response(result),true);
+    const result=await adminAPI(req,env,admin,url,p.slice(2),b);if(method!=='GET')await forgetPublic(env.DB,url.origin);return secure(response(result),true);
    }
    const b=hasBody?await jsonBody(req):{};
-   if(url.pathname==='/api/public'&&method==='GET')return secure(response(await publicData(env)),true);
+   if(url.pathname==='/api/public'&&method==='GET')return secure(await cachedPublic(env.DB,url.origin,()=>publicData(env)),true);
    if(url.pathname==='/api/about'&&method==='GET')return secure(response(await publicAbout(env.DB)),true);
    if(url.pathname==='/api/page'&&method==='GET')return secure(response(await publicBlocks(env.DB,'page')),true);
    if(p[1]==='sessions'&&p[3]==='calendar.ics'&&p.length===4&&method==='GET')return secure(await calendarFile(env,p[2],url.origin),true);
    if(p[1]==='sessions'&&p[3]==='form'&&method==='GET')return secure(response(await publicForm(env,p[2])),true);
-   if(p[1]==='sessions'&&p[3]==='registrations'&&method==='POST')return secure(response(await register(req,env,p[2],b),201),true);
+   if(p[1]==='sessions'&&p[3]==='registrations'&&method==='POST'){const result=await register(req,env,p[2],b);await forgetPublic(env.DB,url.origin);return secure(response(result,201),true);}
    if(p[1]==='feedback'&&((p.length===3&&method==='GET')||(p.length===4&&p[3]==='submit'&&method==='POST')))return private_(secure(response(await feedbackPublic(req,env,p[2],p[3],b)),true));
    // Live quiz: phones send their player token in X-Quiz-Player, never in the URL.
    if(p[1]==='quiz'&&((p.length===3&&method==='GET')||(p.length===4&&['join','answer'].includes(p[3])&&method==='POST')))return secure(response(await quizPublic(req,env,p[2],p[3],b)),true);
