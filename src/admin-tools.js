@@ -1,7 +1,8 @@
 // Organizer tools added for the template: fees, quick event creation, hide/delete, organizer-entered registrations,
 // statistics, site images, home banners, the block-based About page and the public calendar file.
-import {fail,uid,nowISO,stmt,one,all,settings,audit,text,normalizeEmail,emailValid,validateFields,csvCell,readLimited,hash} from './lib.js';
+import {fail,uid,nowISO,stmt,one,all,settings,audit,text,lineText,normalizeEmail,emailValid,validateFields,csvCell,readLimited,hash} from './lib.js';
 import {imageInfo} from './photos.js';
+import {putImage,cleanBody} from './image-strip.js';
 import {sessionICS} from './calendar.js';
 import {site,siteURL} from './site.js';
 import {themes} from './themes.js';
@@ -40,7 +41,7 @@ export function standardFields(maxSeats=10){
 // ---------- Events: quick create, duplicate, hide, delete, restore ----------
 export async function quickEvent(db,admin,b,cfg,sessionInput){
  const now=nowISO(),eid=uid(),fid=uid(),sid=uid();
- const event={title:text(b.title,200),description:text(b.description||'',10000),notes:text(b.notes||'',3000),contact:text(b.contact||'',500)};
+ const event={title:lineText(b.title,200),description:text(b.description||'',10000),notes:text(b.notes||'',3000),contact:text(b.contact||'',500)};
  if(!event.title)fail(400,'請填活動名稱');
  const open=b.open===true;
  if(open&&!cfg.operating_ready)fail(400,'請先到「設定」完成正式個資告知，並開啟營運狀態，才能開放報名');
@@ -167,14 +168,14 @@ export async function uploadSiteImage(req,env,admin,url){
  const bytes=await readLimited(req,Number(env.MAX_PHOTO_BYTES||8388608));const info=imageInfo(bytes);const max=Number(env.MAX_PHOTO_DIMENSION||6000);
  if(info.width>max||info.height>max)fail(400,`圖片尺寸不得超過 ${max}px`);
  const id=uid(),key=`site/${id}`,now=nowISO(),alt=text(url.searchParams.get('alt')||'',300);
- await env.PHOTOS.put(key,bytes,{httpMetadata:{contentType:info.mime}});
- try{await env.DB.batch([stmt(env.DB,'INSERT INTO site_images(id,object_key,mime,size,width,height,alt,created_at) VALUES(?,?,?,?,?,?,?,?)',id,key,info.mime,bytes.length,info.width,info.height,alt,now),audit(env.DB,admin.email,'site_image.upload',id)]);}catch(e){await env.PHOTOS.delete(key);throw e;}
+ const size=await putImage(env.PHOTOS,key,bytes,info.mime);
+ try{await env.DB.batch([stmt(env.DB,'INSERT INTO site_images(id,object_key,mime,size,width,height,alt,created_at) VALUES(?,?,?,?,?,?,?,?)',id,key,info.mime,size,info.width,info.height,alt,now),audit(env.DB,admin.email,'site_image.upload',id)]);}catch(e){await env.PHOTOS.delete(key);throw e;}
  return {id,...info};
 }
 export async function siteImageMedia(env,id){
  const img=await one(env.DB,'SELECT * FROM site_images WHERE id=?',id);if(!img)return null;
  const object=await env.PHOTOS.get(img.object_key);if(!object)fail(404,'檔案不存在');
- return new Response(object.body,{headers:{'Content-Type':object.httpMetadata?.contentType||img.mime,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
+ return new Response(await cleanBody(object),{headers:{'Content-Type':object.httpMetadata?.contentType||img.mime,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
 }
 async function imageReferenced(db,id,exceptBanner){
  if(await one(db,'SELECT 1 FROM banners WHERE image_id=? AND id<>?',id,exceptBanner||''))return true;

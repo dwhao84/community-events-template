@@ -58,7 +58,7 @@ const sameText=async(a,b)=>sameBytes(enc.encode(await hash(String(a))),enc.encod
 export const passwordProblem=p=>typeof p!=='string'||!p?'請輸入密碼':p.length<10?'密碼至少 10 個字元':p.length>200?'密碼最多 200 個字元':'';
 // Temporary passwords for new or reset admins: no look-alike characters, shown once to the admin who issued them.
 export function temporaryPassword(){const chars='abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRTUVWXY346789',a=crypto.getRandomValues(new Uint8Array(16));return [...a].map(x=>chars[x%chars.length]).join('').replace(/(.{4})(?!$)/g,'$1-');}
-const cookieValue=req=>{for(const part of (req.headers.get('cookie')||'').split(';')){const [k,...v]=part.trim().split('=');if(k===COOKIE)return v.join('=');}return '';};
+const cookieValue=(req,name=COOKIE)=>{for(const part of (req.headers.get('cookie')||'').split(';')){const [k,...v]=part.trim().split('=');if(k===name)return v.join('=');}return '';};
 const secureFlag=url=>url.protocol==='https:'?'; Secure':'';
 export const sessionCookie=(url,token)=>`${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}${secureFlag(url)}`;
 export const clearCookie=url=>`${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secureFlag(url)}`;
@@ -93,19 +93,33 @@ async function bootstrapLogin(env,email,password){
 }
 // Unknown emails still pay for one PBKDF2 check so response time does not reveal which emails are admins.
 let dummy;const dummyHash=()=>dummy??=hashPassword('timing-dummy-password').catch(error=>{dummy=undefined;throw error;});
+// A browser that has signed in to this account before carries a signed cookie, so strangers guessing passwords cannot lock its owner out.
+const DEVICE='admin_device',DEVICE_DAYS=180;
+async function deviceToken(env,email,expires){
+ const key=await crypto.subtle.importKey('raw',enc.encode(env.RATE_SALT),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return `${expires}.${b64(await crypto.subtle.sign('HMAC',key,enc.encode(`admin-device:${email}:${expires}`))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}`;
+}
+async function knownDevice(req,env,email){
+ const token=cookieValue(req,DEVICE),expires=Number(token.split('.')[0]);if(!env.RATE_SALT||!Number.isInteger(expires)||expires<=Date.now())return false;
+ return sameText(token,await deviceToken(env,email,expires));
+}
 export async function login(req,env,b){
  if(accessMode(env))fail(400,'這個網站使用 Cloudflare Access 登入');
  await rateLimit(req,env,'admin-login',8);
  const email=normalizeEmail(b.email),password=typeof b.password==='string'?b.password:'';
  if(!emailValid(email)||!password)fail(400,'請輸入 Email 和密碼');
  await rateLimit(req,env,'admin-login:'+email,5);
+ // Counted before the password check and for unknown emails too, so the answer never tells whether the account exists.
+ if(!await knownDevice(req,env,email))await rateLimit(req,env,'admin-login-account:'+email,20,{minutes:15,everyone:true});
  const account=await one(env.DB,'SELECT password_hash FROM admin_accounts WHERE email=?',email);
  const ok=await bootstrapLogin(env,email,password)||(await verifyPassword(password,account?.password_hash||await dummyHash())&&!!account);
  if(!ok)fail(401,'Email 或密碼錯誤');
  if(!(await one(env.DB,'SELECT 1 AS ok FROM admin_permissions WHERE email=? LIMIT 1',email)))fail(403,'尚未授予管理權限');
  const token=randomToken(32),now=new Date();
  await env.DB.batch([stmt(env.DB,'DELETE FROM admin_sessions WHERE expires_at<=?',now.toISOString()),stmt(env.DB,'INSERT INTO admin_sessions VALUES(?,?,?,?)',await hash(token),email,now.toISOString(),new Date(now.getTime()+SESSION_DAYS*86400000).toISOString())]);
- return new Response(JSON.stringify({ok:true}),{headers:{'Content-Type':'application/json','Set-Cookie':sessionCookie(new URL(req.url),token)}});
+ const url=new URL(req.url),headers=new Headers({'Content-Type':'application/json','Set-Cookie':sessionCookie(url,token)});
+ if(env.RATE_SALT)headers.append('Set-Cookie',`${DEVICE}=${await deviceToken(env,email,Date.now()+DEVICE_DAYS*86400000)}; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=${DEVICE_DAYS*86400}${secureFlag(url)}`);
+ return new Response(JSON.stringify({ok:true}),{headers});
 }
 export async function logout(req,env){
  const token=cookieValue(req);if(token)try{await stmt(env.DB,'DELETE FROM admin_sessions WHERE token_hash=?',await hash(token)).run();}catch{/* already gone */}

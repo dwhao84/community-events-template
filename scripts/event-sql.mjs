@@ -15,6 +15,7 @@ import {feeInput,seatLimitInput,standardFields} from '../src/admin-tools.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const q=v=>v===null||v===undefined?'NULL':typeof v==='number'?String(v):"'"+String(v).replaceAll("'","''")+"'";
+const line=v=>String(v??'').replace(/[\r\n]+/g,' '); // 註解裡的換行會讓後面變成真的 SQL
 const die=m=>{console.error('錯誤：'+m);process.exit(1);};
 const guard=f=>{try{return f();}catch(e){die(e.message);}};
 const taipei=(date,time)=>{ // 台灣固定 UTC+8，沒有夏令時間
@@ -49,8 +50,8 @@ function addSession(ev,s){ // ev：add-session SKILL.md 查詢的 --json 輸出�
  if(!s||typeof s!=='object'||Array.isArray(s))die('新場次須為一個物件，例如 {"date":"2027-01-17","start":"14:00","end":"15:30"}');
  const row=sessionRow(s,ev.status,ev.contact);
  if(row.registration_open){if(String(ev.operating_ready)!=='true')die('「營運設定」還沒開啟可允許場次開放報名，請主辦方先到後台完成個資告知並開啟；或先把 registration_open 設為 false');if(!ev.default_form_id)die('這個活動還沒有發布報名表，請先到後台發布，或先把 registration_open 設為 false');}
- const now=new Date().toISOString(),title=String(ev.title).replaceAll('\n',' ');
- let sql=`-- 替「${title}」新增場次：${s.date} ${s.start}–${s.end}\n-- 活動 id：${ev.id}；場次 id：${row.id}\n-- 活動已被刪除時不會寫入（防止拿舊資料寫進已刪除的活動）\n`;
+ const now=new Date().toISOString(),title=line(ev.title);
+ let sql=`-- 替「${title}」新增場次：${s.date} ${s.start}–${s.end}\n-- 活動 id：${line(ev.id)}；場次 id：${row.id}\n-- 活動已被刪除時不會寫入（防止拿舊資料寫進已刪除的活動）\n`;
  sql+=`INSERT INTO event_sessions(${sessionCols}) SELECT ${sessionVals(row,ev.id,now)} WHERE EXISTS(SELECT 1 FROM events WHERE id=${q(ev.id)} AND deleted_at IS NULL AND status<>'cancelled');\n`;
  sql+=`INSERT INTO audit_logs SELECT ${[uid(),'ai-assistant:add-session','session.create',row.id,JSON.stringify({event_id:ev.id,open:!!row.registration_open}),now].map(q).join(',')} WHERE EXISTS(SELECT 1 FROM event_sessions WHERE id=${q(row.id)});\n`;
  return {sql,name:`session-${row.id.slice(0,8)}`,id:ev.id,session_id:row.id,uploads:[]};
@@ -65,7 +66,7 @@ function add(spec){
  const sessions=spec.sessions.map(s=>sessionRow(s,status,event.contact));
  const fields=guard(()=>Array.isArray(spec.fields)?validateFields(spec.fields):standardFields(Math.max(...sessions.map(s=>s.max_seats_per_registration))));
  const cover=spec.cover?{id:uid(),...spec.cover}:null;
- let sql=`-- 新增活動：${title.replaceAll('\n',' ')}\n-- 活動 id：${id}\n`;
+ let sql=`-- 新增活動：${line(title)}\n-- 活動 id：${line(id)}\n`;
  sql+=`INSERT INTO events(id,title,description,notes,contact,status,default_form_id,cover_photo_id,created_at,updated_at) VALUES(${[id,title,event.description,event.notes,event.contact,status,formId,cover?.id,now,now].map(q).join(',')});\n`;
  sql+=`INSERT INTO form_versions(id,event_id,version,status,fields_json,created_at) VALUES(${[formId,id,1,'published',JSON.stringify(fields),now].map(q).join(',')});\n`;
  for(const s of sessions)sql+=`INSERT INTO event_sessions(${sessionCols}) VALUES(${sessionVals(s,id,now)});\n`;

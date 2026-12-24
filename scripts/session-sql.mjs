@@ -65,7 +65,8 @@ const cols=['starts_at','ends_at','location','capacity','fee','fee_type','fee_am
 const changed=cols.filter(k=>(s[k]??null)!==(cur[k]??null));
 if(!changed.length)die('沒有任何變更');
 const timePlace=['starts_at','ends_at','location'].some(k=>changed.includes(k));
-let sql=`-- 調整場次 ${cur.id}（${cur.title||''}）：${changed.join(', ')}\n`;
+const line=v=>String(v??'').replace(/[\r\n]+/g,' '); // 註解裡的換行會讓後面變成真的 SQL
+let sql=`-- 調整場次 ${line(cur.id)}（${line(cur.title)}）：${changed.join(', ')}\n`;
 sql+=`-- revision 檢查：後台若在這之後改過同一場次，這次更新不會生效（0 筆變更），請重新查詢後再產生\n`;
 sql+=`UPDATE event_sessions SET ${changed.map(k=>`${k}=${q(s[k])}`).join(',')},revision=revision+1,updated_at=${q(now)} WHERE id=${q(cur.id)} AND revision=${q(cur.revision)};\n`;
 sql+=`-- 只有真的更新時才寫操作紀錄（重複執行不會多一筆）\nINSERT INTO audit_logs SELECT lower(hex(randomblob(16))),'ai-assistant:edit-session',${q(chg.cancel?'session.cancel':'session.update')},id,${q(JSON.stringify({revision:cur.revision+1,changed}))},updated_at FROM event_sessions WHERE id=${q(cur.id)} AND revision=${q(cur.revision+1)} AND updated_at=${q(now)} AND NOT EXISTS(SELECT 1 FROM audit_logs WHERE target=${q(cur.id)} AND created_at=${q(now)});\n`;

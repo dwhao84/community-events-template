@@ -1,3 +1,4 @@
+import {putImage,cleanBody} from './image-strip.js';
 import {fail,uid,stmt,one,run,audit,readLimited,text,nowISO} from './lib.js';
 export function imageInfo(bytes) {
  const b=bytes, d=new DataView(b.buffer,b.byteOffset,b.byteLength);let width,height,mime;
@@ -21,14 +22,14 @@ export async function uploadPhoto(req,env,admin,url) {
  const eventId=url.searchParams.get('event_id');const sessionId=url.searchParams.get('session_id')||null;
  if(!await one(env.DB,'SELECT id FROM events WHERE id=?',eventId))fail(404,'找不到活動');
  if(sessionId&&!await one(env.DB,'SELECT id FROM event_sessions WHERE id=? AND event_id=?',sessionId,eventId))fail(400,'場次不屬於此活動');
- const id=uid(),key=`photos/${eventId}/${id}`,now=nowISO();await env.PHOTOS.put(key,bytes,{httpMetadata:{contentType:info.mime}});
- try{await env.DB.batch([stmt(env.DB,'INSERT INTO event_photos(id,event_id,session_id,object_key,mime,size,width,height,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,eventId,sessionId,key,info.mime,bytes.length,info.width,info.height,now),audit(env.DB,admin.email,'photo.upload',id)]);}catch(e){await env.PHOTOS.delete(key);throw e;}
+ const id=uid(),key=`photos/${eventId}/${id}`,now=nowISO();const size=await putImage(env.PHOTOS,key,bytes,info.mime);
+ try{await env.DB.batch([stmt(env.DB,'INSERT INTO event_photos(id,event_id,session_id,object_key,mime,size,width,height,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,eventId,sessionId,key,info.mime,size,info.width,info.height,now),audit(env.DB,admin.email,'photo.upload',id)]);}catch(e){await env.PHOTOS.delete(key);throw e;}
  return {id,...info};
 }
 export async function thumbnail(req,env,admin,id){
  const p=await one(env.DB,'SELECT * FROM event_photos WHERE id=?',id);if(!p)fail(404,'照片不存在');
  const bytes=await readLimited(req,262144);const info=imageInfo(bytes);if(info.width>800||info.height>800)fail(400,'縮圖最多 800px');
- const key=`${p.object_key}/thumbnail`;await env.PHOTOS.put(key,bytes,{httpMetadata:{contentType:info.mime}});
+ const key=`${p.object_key}/thumbnail`;await putImage(env.PHOTOS,key,bytes,info.mime);
  await env.DB.batch([stmt(env.DB,'UPDATE event_photos SET thumbnail_key=? WHERE id=?',key,id),audit(env.DB,admin.email,'photo.thumbnail',id)]);return {ok:true};
 }
 export async function updatePhoto(b,env,admin,id){
@@ -44,5 +45,5 @@ export async function media(req,env,id,admin=false) {
  const p=await one(env.DB,admin?'SELECT * FROM event_photos WHERE id=?':`SELECT p.* FROM event_photos p JOIN events e ON e.id=p.event_id LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.id=? AND p.status='published' AND e.status='published' AND e.hidden=0 AND e.deleted_at IS NULL AND (p.session_id IS NULL OR s.status='published')`,id);
  if(!p||p.status==='removed'&&!admin)fail(404,'照片不存在');const key=new URL(req.url).searchParams.has('thumb')&&p.thumbnail_key?p.thumbnail_key:p.object_key;
  const object=await env.PHOTOS.get(key);if(!object)fail(404,'檔案不存在');
- return new Response(object.body,{headers:{'Content-Type':object.httpMetadata?.contentType||p.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ return new Response(await cleanBody(object),{headers:{'Content-Type':object.httpMetadata?.contentType||p.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }

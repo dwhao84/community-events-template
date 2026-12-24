@@ -9,6 +9,8 @@ export const run = (db,sql,...args) => stmt(db,sql,...args).run();
 export const normalizeEmail = v => String(v || '').trim().toLowerCase();
 export const emailValid = v => typeof v==='string' && v.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const text = (v,max=1000) => typeof v==='string' && v.length<=max ? v.trim() : fail(400,`文字欄位最多 ${max} 字`);
+// Names that end up in mail subjects and generated SQL comments must stay on one line.
+export const lineText=(v,max)=>{const t=text(v,max);if(/[\r\n]/.test(t))fail(400,'名稱不可換行');return t;};
 export const escapeHTML = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const statusLabel = s => ({pending:'待確認',confirmed:'已確認',waitlisted:'候補',cancelled:'已取消'})[s]||s;
 export const dateLabel = value => new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'full',timeStyle:'short'}).format(new Date(value));
@@ -69,10 +71,19 @@ export function validateAnswers(fields,raw) {
 }
 export function csvCell(v) {let s=typeof v==='object'?JSON.stringify(v):String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
 export async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');}
-export async function rateLimit(req,env,scope,limit=15) {
- const minute=Math.floor(Date.now()/60000); const ip=req.headers.get('cf-connecting-ip')||'local';
- const key=await hash(`${env.RATE_SALT||'local'}:${scope}:${ip}:${minute}`);
- const r=await stmt(env.DB,'INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count',key,new Date(Date.now()+120000).toISOString()).first();
+// One home or phone line gets a whole IPv6 /64, so those addresses count as one visitor; IPv4 (also ::ffff:a.b.c.d) counts in full.
+export function clientNetwork(ip){
+ const s=String(ip||'').trim().toLowerCase();if(!s.includes(':'))return s||'local';
+ const v4=s.match(/^(?:0{0,4}:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/);if(v4)return v4[1];
+ const [head,tail]=s.split('::'),left=head?head.split(':'):[],right=tail?tail.split(':'):[];
+ const groups=tail===undefined?left:[...left,...Array(Math.max(0,8-left.length-right.length)).fill('0'),...right];
+ return groups.slice(0,4).map(g=>g.replace(/^0+(?=.)/,'')).join(':')+'::/64';
+}
+// everyone: count all visitors together (for limits per account); minutes: window length.
+export async function rateLimit(req,env,scope,limit=15,{minutes=1,everyone=false}={}) {
+ const span=minutes*60000,slot=Math.floor(Date.now()/span); const who=everyone?'everyone':clientNetwork(req.headers.get('cf-connecting-ip'));
+ const key=await hash(`${env.RATE_SALT||'local'}:${scope}:${who}:${slot}`);
+ const r=await stmt(env.DB,'INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count',key,new Date((slot+1)*span+60000).toISOString()).first();
  if(r.count>limit) fail(429,'操作太頻繁，請稍後再試');
 }
 export function assertOrigin(req) {if(['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.get('origin')!==new URL(req.url).origin) fail(403,'來源驗證失敗');}

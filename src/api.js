@@ -1,5 +1,5 @@
 import {signatureJSON} from './signature.js';
-import {fail,uid,nowISO,stmt,one,all,run,settings,audit,auditIfChanged,text,iso,reminderAt,normalizeEmail,validateAnswers,validateFields,csvCell,modules,rateLimit,emailValid,dateLabel} from './lib.js';
+import {fail,uid,nowISO,stmt,one,all,run,settings,audit,auditIfChanged,text,lineText,iso,reminderAt,normalizeEmail,validateAnswers,validateFields,csvCell,modules,rateLimit,emailValid,dateLabel} from './lib.js';
 import {authorize,accessMode,changePassword,issueTemporaryPassword} from './auth.js';
 import {uploadPhoto,thumbnail,updatePhoto,media} from './photos.js';
 import {validateTemplate,renderTemplate,payloadFor,processJobs} from './mail.js';
@@ -16,8 +16,12 @@ export function sortByDate(events,now=Date.now()){
  const key=e=>{const next=e.sessions.filter(s=>s.status==='published'&&Date.parse(s.ends_at)>=now).map(s=>Date.parse(s.starts_at));const last=e.sessions.map(s=>Date.parse(s.starts_at)).filter(Number.isFinite);return next.length?[0,Math.min(...next)]:[1,last.length?-Math.max(...last):Number.MAX_SAFE_INTEGER];};
  const keys=new Map(events.map(e=>[e,key(e)]));return events.sort((a,b)=>{const x=keys.get(a),y=keys.get(b);return x[0]-y[0]||x[1]-y[1];});
 }
+export const pastEventLimit=20;
 export async function publicData(env) {
- const cfg=await settings(env.DB);const events=await all(env.DB,"SELECT id,title,description,cover_photo_id,notes,contact FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
+ const cfg=await settings(env.DB);const listed=await all(env.DB,"SELECT id,title,description,cover_photo_id,notes,contact,(SELECT MAX(ends_at) FROM event_sessions s WHERE s.event_id=events.id AND s.status IN('published','cancelled')) last_end FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
+ // Everything upcoming (or without sessions yet) plus the most recent past events: the cost per read must not grow with the archive.
+ const now=nowISO(),past=new Set(listed.filter(e=>e.last_end&&e.last_end<now).sort((a,b)=>b.last_end.localeCompare(a.last_end)).slice(pastEventLimit));
+ const events=listed.filter(e=>!past.has(e));for(const e of events)delete e.last_end;
  for(const e of events){
   e.sessions=await all(env.DB,sessionQuery+" WHERE s.event_id=? AND s.status IN('published','cancelled') ORDER BY starts_at",e.id);
   e.photos=await all(env.DB,"SELECT p.id,p.session_id,p.caption,p.width,p.height FROM event_photos p LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.event_id=? AND p.status='published' AND (p.session_id IS NULL OR s.status='published') ORDER BY p.sort_order,p.created_at",e.id);
@@ -46,6 +50,17 @@ export async function publicForm(env,id) {
  const form=await requiredRow(env.DB,'form_versions',s.active_form_id);if(form.status!=='published')fail(404,'表單尚未發布');
  const cfg=await settings(env.DB);return {turnstile_site_key:turnstileSiteKey(env),session:s,form:{id:form.id,version:form.version,handwritten_name:true,participants:{max:participantRowLimit,age_groups:ageGroups,genders,identities:site.identities},fields:JSON.parse(form.fields_json).map(f=>f.id==='name'?{...f,label:'請幫我填寫真實姓名',placeholder:'請填寫真實姓名'}:f.id==='participant_count'?{...f,max:Math.min(f.max??100000,s.max_seats_per_registration)}:f)},privacy:{version:cfg.privacy_version+':signin-fields-v1',summary:cfg.privacy_summary+' 您可手寫姓名，筆跡將用於報名核對及活動簽到表；每位參加者的姓名、大人／小孩、性別與身分用於製作活動簽到表。',body:cfg.privacy_body+'\n手寫姓名筆跡與報名資料一併保存，用於活動報名核對；實際到場後可帶入簽到表。亦可選擇鍵盤輸入姓名。\n每位參加者的姓名、大人／小孩、性別與身分（'+site.identities.join('、')+'）僅用於本場活動簽到表與名冊留存；性別、大人／小孩與身分可留空。',statement:cfg.participation_statement}};
 }
+// Mail that really goes out; without it the screen is the only place to tell someone they already registered.
+const mailLive=env=>env.MAIL_MODE==='resend'&&!!env.RESEND_API_KEY&&!!env.MAIL_FROM;
+// With mail on, new, repeated and duplicate submissions look the same: the code goes to the mailbox owner, never to whoever typed the address.
+const registered=(env,r)=>mailLive(env)?{status:r.status,seats:r.seats,by_mail:true}:{code:r.code,status:r.status,seats:r.seats};
+async function duplicateRegistration(env,existing,id,seats){
+ if(!mailLive(env))fail(409,'此 Email 已報名此場次，請查看確認信或聯絡主辦方');
+ // The owner gets their existing registration by mail, at most once a day.
+ const now=nowISO();await stmt(env.DB,"INSERT OR IGNORE INTO email_jobs(id,registration_id,session_id,kind,unique_key,due_at,created_at,updated_at) VALUES(?,?,?,'receipt',?,?,?,?)",uid(),existing.id,id,`duplicate:${existing.id}:${now.slice(0,10)}`,now,now,now).run();
+ const room=await one(env.DB,"SELECT capacity-(SELECT COALESCE(SUM(seats),0) FROM registrations WHERE session_id=? AND status IN('pending','confirmed')) free FROM event_sessions WHERE id=?",id,id);
+ return registered(env,{status:seats<=room.free?'pending':'waitlisted',seats});
+}
 export async function register(req,env,id,b) {
  await rateLimit(req,env,'registration',12);
  if(env.APP_ENV==='production'&&!env.RATE_SALT)fail(503,'報名服務尚未設定');
@@ -61,12 +76,16 @@ export async function register(req,env,id,b) {
  if(seats>s.max_seats_per_registration)fail(400,`每筆報名最多 ${s.max_seats_per_registration} 位，人數較多請分開報名或洽主辦方`,{participant_count:`每筆最多 ${s.max_seats_per_registration} 位`});
  const participants=participantsInput(b.participants,seats);
  // A retried submission that already succeeded returns its result without a second (single-use) Turnstile token.
- const retried=await one(env.DB,"SELECT code,status,seats FROM registrations WHERE session_id=? AND submission_id=? AND status<>'cancelled'",id,b.submission_id);if(retried)return retried;
+ const retried=await one(env.DB,"SELECT code,status,seats FROM registrations WHERE session_id=? AND submission_id=? AND status<>'cancelled'",id,b.submission_id);if(retried)return registered(env,retried);
+ // The same limits the database enforces, checked before the Email is looked up: a refused submission must not reveal who registered.
+ const at=nowISO();if(s.starts_at<=at||s.opens_at&&s.opens_at>at||s.closes_at&&s.closes_at<=at)fail(409,'此場次目前不在報名時間內');
+ const used=await one(env.DB,'SELECT session_id,normalized_email FROM registrations WHERE submission_id=?',b.submission_id);
+ if(used&&(used.session_id!==id||used.normalized_email!==email))fail(409,'這次提交已處理過，請重新開啟報名表');
  await verifyTurnstile(req,env,b.turnstile_token);
  const existing=await one(env.DB,'SELECT * FROM registrations WHERE session_id=? AND normalized_email=?',id,email);
  if(existing && existing.status!=='cancelled') {
-  if(existing.submission_id===b.submission_id)return {code:existing.code,status:existing.status,seats:existing.seats};
-  fail(409,'此 Email 已報名此場次，請查看確認信或聯絡主辦方');
+  if(existing.submission_id===b.submission_id)return registered(env,existing);
+  return duplicateRegistration(env,existing,id,seats);
  }
  const now=nowISO(),rid=existing?.id||uid(),code=existing?.code||'DN-'+uid().slice(0,8).toUpperCase();
  const values=[answers.name||'',answers.email,email,form.id,JSON.stringify(answers),now,privacy.version,JSON.stringify(privacy),b.submission_id,seats,nameSignature,participants];
@@ -75,9 +94,9 @@ export async function register(req,env,id,b) {
  } else {
   try {await stmt(env.DB,`INSERT INTO registrations(id,session_id,code,name,email,normalized_email,form_id,answers_json,consent_at,consent_version,consent_json,submission_id,seats,name_signature_json,participants_json,status,created_at,updated_at)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ?+(SELECT COALESCE(SUM(seats),0) FROM registrations WHERE session_id=? AND status IN('pending','confirmed'))<=(SELECT capacity FROM event_sessions WHERE id=?) THEN 'pending' ELSE 'waitlisted' END,?,?`,rid,id,code,...values,seats,id,id,now,now).run();}
-  catch(error){const duplicate=await one(env.DB,'SELECT code,status,seats,submission_id FROM registrations WHERE session_id=? AND normalized_email=?',id,email);if(duplicate?.submission_id===b.submission_id)return {code:duplicate.code,status:duplicate.status,seats:duplicate.seats};throw error;}
+  catch(error){const duplicate=await one(env.DB,'SELECT id,code,status,seats,submission_id FROM registrations WHERE session_id=? AND normalized_email=?',id,email);if(duplicate?.submission_id===b.submission_id)return registered(env,duplicate);if(duplicate&&duplicate.status!=='cancelled')return duplicateRegistration(env,duplicate,id,seats);throw error;}
  }
- const saved=await one(env.DB,'SELECT code,status,seats FROM registrations WHERE id=?',rid);return saved;
+ const saved=await one(env.DB,'SELECT code,status,seats FROM registrations WHERE id=?',rid);return registered(env,saved);
 }
 function sessionInput(b,old={},event) {
  const s={...old,...b};s.starts_at=iso(s.starts_at);s.ends_at=iso(s.ends_at);if(s.ends_at<=s.starts_at)fail(400,'結束時間須晚於開始時間');
@@ -230,19 +249,25 @@ export async function adminAPI(req,env,admin,url,parts,b) {
   if(['privacy_body','privacy_summary','participation_statement'].some(k=>patch[k]!==undefined&&patch[k]!==cfg[k])&&patch.privacy_version===cfg.privacy_version)fail(400,'告知內容修改時須更新版本');
   await db.batch([...Object.entries(patch).map(([k,v])=>stmt(db,'INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v))),audit(db,admin.email,'settings.update','settings',{keys:Object.keys(patch)})]);return {ok:true};
  }
+ // Names only, so the registration and photo pages work without the events permission (which also allows editing and deleting).
+ if(resource==='lookup'){
+  const may=m=>admin.permissions.includes(m)&&cfg.modules?.[m]!==false;if(!['events','registrations','photos'].some(may))fail(403,'權限不足');
+  return {events:await all(db,'SELECT id,title FROM events WHERE deleted_at IS NULL ORDER BY created_at DESC'),sessions:may('events')||may('registrations')?await all(db,'SELECT id,event_id,starts_at,location FROM event_sessions ORDER BY starts_at'):[]};
+ }
  if(resource==='events'){
   need('events');if(method==='GET')return id?requiredRow(db,'events',id):all(db,`SELECT * FROM events WHERE deleted_at IS ${url.searchParams.get('deleted')==='1'?'NOT NULL':'NULL'} ORDER BY created_at DESC`);
   if(id==='quick'&&method==='POST')return quickEvent(db,admin,b,cfg,(x,o,e)=>sessionInput(x,o,e));
   if(id&&action){const e=await requiredRow(db,'events',id);
    if(action==='hide')return setHidden(db,admin,e,b.hidden);if(action==='delete')return deleteEvent(db,admin,e,b);if(action==='restore')return restoreEvent(db,admin,e);if(action==='duplicate')return duplicateEvent(db,admin,e);fail(404,'找不到 API');}
-  if(!id){const eid=uid();const title=text(b.title,200);if(!title)fail(400,'請填活動名稱');await db.batch([stmt(db,'INSERT INTO events(id,title,description,created_at,updated_at) VALUES(?,?,?,?,?)',eid,title,text(b.description||'',10000),now,now),audit(db,admin.email,'event.create',eid)]);return {id:eid};}
+  if(!id){const eid=uid();const title=lineText(b.title,200);if(!title)fail(400,'請填活動名稱');await db.batch([stmt(db,'INSERT INTO events(id,title,description,notes,contact,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',eid,title,text(b.description||'',10000),text(b.notes||'',3000),text(b.contact||'',500),now,now),audit(db,admin.email,'event.create',eid)]);return {id:eid};}
   const e=await requiredRow(db,'events',id);if(e.deleted_at)fail(409,'此活動已刪除，請先復原');const status=b.status??e.status;if(!['draft','published','cancelled'].includes(status))fail(400,'活動狀態錯誤');
-  const title=text(b.title??e.title,200);if(!title)fail(400,'請填活動名稱');
+  const title=b.title===undefined||b.title===null?e.title:lineText(b.title,200);if(!title)fail(400,'請填活動名稱');
   await db.batch([stmt(db,'UPDATE events SET title=?,description=?,notes=?,contact=?,status=?,updated_at=? WHERE id=?',title,text(b.description??e.description,10000),text(b.notes??e.notes,3000),text(b.contact??e.contact,500),status,now,id),audit(db,admin.email,'event.update',id,{status})]);return {ok:true};
  }
  if(resource==='sessions'){
   need('events');if(method==='GET')return all(db,sessionQuery+(id?' WHERE s.id=?':url.searchParams.has('event_id')?' WHERE s.event_id=?':'')+' ORDER BY s.starts_at',...(id?[id]:url.searchParams.has('event_id')?[url.searchParams.get('event_id')]:[]));
   const old=id?await requiredRow(db,'event_sessions',id):{};const eid=old.event_id||b.event_id;const e=await requiredRow(db,'events',eid);
+  if(id&&b.revision!==undefined&&b.revision!==old.revision)fail(409,'這個場次在您開啟後已被其他人修改，請關閉視窗後重新開啟，再修改一次');
   const s=sessionInput(b,old,e);if(s.registration_open&&!cfg.operating_ready)fail(400,'請先完成營運與個資設定');
   const formId=s.form_id||null;if(formId){const f=await one(db,"SELECT id FROM form_versions WHERE id=? AND event_id=? AND status='published'",formId,eid);if(!f)fail(400,'請選擇此活動的已發布表單');}
   if(s.registration_open && !formId && !e.default_form_id)fail(400,'請先發布報名表');
