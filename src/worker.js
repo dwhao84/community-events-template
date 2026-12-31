@@ -3,6 +3,7 @@ import {authenticate,accessMode,authStatus,login,logout} from './auth.js';
 import {runtimeEnv,rememberOrigin} from './runtime.js';
 import {publicData,publicForm,register,adminAPI} from './api.js';
 import {media} from './photos.js';
+import {eventPage,loadEvent} from './event-page.js';
 import {cachedPublic,forgetPublic} from './public-cache.js';
 import {webhook,processJobs} from './mail.js';
 import {feedbackPublic} from './feedback.js';
@@ -19,12 +20,14 @@ const headers={
  // Start with one day and no subdomains; raise max-age once production HTTPS is confirmed stable.
  'Strict-Transport-Security':'max-age=86400'
 };
-// The home page (registration form) may load GA4 after consent and, when configured, the Turnstile widget; other pages keep 'self'.
+// Pages with the registration form (home, event pages) may load GA4 after consent and, when configured, the Turnstile widget; other pages keep 'self'.
 export function homeCSP(env){const ts=turnstileSiteKey(env)?' '+turnstileOrigin:'';return headers['Content-Security-Policy'].replace("script-src 'self'",`script-src 'self' https://www.googletagmanager.com${ts}`).replace("connect-src 'self'","connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com")+(ts?`; frame-src${ts}`:'');}
 function response(data,status=200){return data instanceof Response?data:Response.json(data,{status});}
 // Feedback links carry a one-time token: never leak it via Referer, caches or search indexes.
 function private_(r){r.headers.set('Referrer-Policy','no-referrer');r.headers.set('Cache-Control','no-store');r.headers.set('X-Robots-Tag','noindex');return r;}
 function secure(r,api=false){const out=new Response(r.body,r);for(const [k,v]of Object.entries(headers))out.headers.set(k,v);if(api)out.headers.set('Cache-Control','no-store');return out;}
+// Link-preview crawlers may probe with HEAD first.
+const headOnly=(r,method)=>{if(method!=='HEAD')return r;r.body?.cancel();return new Response(null,r);};
 export async function handle(req,configured) {
  const url=new URL(req.url);let env=configured;
  // Development keeps HTTP so LAN devices can test `wrangler dev --ip 0.0.0.0`; loopback stays exempt as a second guard.
@@ -35,7 +38,7 @@ export async function handle(req,configured) {
  const p=url.pathname.split('/').filter(Boolean);const method=req.method;
  try{
   // Generated secrets, the remembered site address and the admin-edited site info, only where they are used.
-  if(p[0]==='api'||p[0]==='admin'||url.pathname==='/site-config.json'||url.pathname==='/site.webmanifest')env=await runtimeEnv(configured,url);
+  if(['api','admin','campaign'].includes(p[0])||url.pathname==='/site-config.json'||url.pathname==='/site.webmanifest')env=await runtimeEnv(configured,url);
   if(url.pathname==='/api/webhooks/resend'&&method==='POST')return secure(response(await webhook(req,env)),true);
   // GA4 only in production, and only on the configured SITE_URL host when one is set.
   if(url.pathname==='/analytics-config'&&method==='GET'){let host=url.hostname;try{if(env.SITE_URL)host=new URL(env.SITE_URL).hostname;}catch{host='';}const on=env.APP_ENV==='production'&&url.hostname===host&&!['localhost','127.0.0.1','[::1]'].includes(host)&&/^G-[A-Z0-9]+$/.test(env.GA4_MEASUREMENT_ID||'');return secure(Response.json({measurement_id:on?env.GA4_MEASUREMENT_ID:null,host:on?host:null},{headers:{'Cache-Control':'no-store'}}));}
@@ -70,6 +73,7 @@ export async function handle(req,configured) {
    if(url.pathname==='/api/public'&&method==='GET')return secure(await cachedPublic(env.DB,url.origin,()=>publicData(env)),true);
    if(url.pathname==='/api/about'&&method==='GET')return secure(response(await publicAbout(env.DB)),true);
    if(url.pathname==='/api/page'&&method==='GET')return secure(response(await publicBlocks(env.DB,'page')),true);
+   if(p[1]==='campaigns'&&p.length===3&&method==='GET'){let key;try{key=decodeURIComponent(p[2]);}catch{fail(404,'找不到活動');}return secure(response(await loadEvent(env,key)),true);}
    if(p[1]==='sessions'&&p[3]==='calendar.ics'&&p.length===4&&method==='GET')return secure(await calendarFile(env,p[2],url.origin),true);
    if(p[1]==='sessions'&&p[3]==='form'&&method==='GET')return secure(response(await publicForm(env,p[2])),true);
    if(p[1]==='sessions'&&p[3]==='registrations'&&method==='POST'){const result=await register(req,env,p[2],b);await forgetPublic(env.DB,url.origin);return secure(response(result,201),true);}
@@ -79,9 +83,12 @@ export async function handle(req,configured) {
    fail(404,'找不到 API');
   }
   // Site images (banners, About page) are public; event photos keep their publish checks.
-  if(p[0]==='media'&&p.length===2&&method==='GET'){const siteImage=/^[0-9a-f-]{36}$/.test(p[1])?await siteImageMedia(env,p[1]):null;return secure(siteImage||await media(req,env,p[1]));}
+  if(p[0]==='media'&&p.length===2&&['GET','HEAD'].includes(method)){const siteImage=/^[0-9a-f-]{36}$/.test(p[1])?await siteImageMedia(env,p[1]):null;return secure(headOnly(siteImage||await media(req,env,p[1]),method));}
   // With Cloudflare Access the admin pages themselves require a signed-in admin; the password login page must load for everyone (it holds no data).
   if(p[0]==='admin'&&env.APP_ENV!=='development'&&accessMode(env))await authenticate(req,env);
+  // /campaign/3: one event on its own page, with link-preview tags filled in here. The bare template is never served.
+  if(p[0]==='campaign'&&p.length===2&&['GET','HEAD'].includes(method)){const page=secure(headOnly(await eventPage(env,url,p[1]),method));page.headers.set('Content-Security-Policy',homeCSP(env));return page;}
+  if(['/campaign','/campaign/','/campaign.html'].includes(url.pathname))return secure(Response.redirect(new URL('/#activities',url),302));
   // /admin/feedback/... deep links are client-side routes of the admin app.
   if(p[0]==='admin'&&p[1]==='feedback'&&method==='GET')return secure(await env.ASSETS.fetch(new Request(new URL('/admin/',url),{headers:req.headers})));
   // /feedback/:slug and /feedback/:slug/success share one static page; analytics is never loaded there.

@@ -17,17 +17,26 @@ export function sortByDate(events,now=Date.now()){
  const keys=new Map(events.map(e=>[e,key(e)]));return events.sort((a,b)=>{const x=keys.get(a),y=keys.get(b);return x[0]-y[0]||x[1]-y[1];});
 }
 export const pastEventLimit=20;
+// Queries read events.* and pick here, so pages keep working in the moment between a deploy and migration 0008 (campaign_no).
+const publicEventFields=e=>({id:e.id,campaign_no:e.campaign_no??null,title:e.title,description:e.description,cover_photo_id:e.cover_photo_id,notes:e.notes,contact:e.contact});
+async function withDetails(db,e){
+ e.sessions=await all(db,sessionQuery+" WHERE s.event_id=? AND s.status IN('published','cancelled') ORDER BY starts_at",e.id);
+ e.photos=await all(db,"SELECT p.id,p.session_id,p.caption,p.width,p.height FROM event_photos p LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.event_id=? AND p.status='published' AND (p.session_id IS NULL OR s.status='published') ORDER BY p.sort_order,p.created_at",e.id);
+ if(!e.photos.some(p=>p.id===e.cover_photo_id))e.cover_photo_id=null;
+ for(const s of e.sessions){if(!e.photos.some(p=>p.id===s.cover_photo_id))s.cover_photo_id=null;delete s.form_id;}
+ return e;
+}
+// One event for its own page, by number (/campaign/3) or id. Same visibility as the home page, without its limit on past events.
+export async function publicEvent(env,key){
+ const e=await one(env.DB,`SELECT * FROM events WHERE ${/^[1-9]\d{0,8}$/.test(key)?'campaign_no':'id'}=? AND status='published' AND hidden=0 AND deleted_at IS NULL`,/^[1-9]\d{0,8}$/.test(key)?Number(key):key);
+ if(!e)fail(404,'找不到活動');return {event:await withDetails(env.DB,publicEventFields(e))};
+}
 export async function publicData(env) {
- const cfg=await settings(env.DB);const listed=await all(env.DB,"SELECT id,title,description,cover_photo_id,notes,contact,(SELECT MAX(ends_at) FROM event_sessions s WHERE s.event_id=events.id AND s.status IN('published','cancelled')) last_end FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
+ const cfg=await settings(env.DB);const listed=await all(env.DB,"SELECT events.*,(SELECT MAX(ends_at) FROM event_sessions s WHERE s.event_id=events.id AND s.status IN('published','cancelled')) last_end FROM events WHERE status='published' AND hidden=0 AND deleted_at IS NULL ORDER BY created_at DESC");
  // Everything upcoming (or without sessions yet) plus the most recent past events: the cost per read must not grow with the archive.
  const now=nowISO(),past=new Set(listed.filter(e=>e.last_end&&e.last_end<now).sort((a,b)=>b.last_end.localeCompare(a.last_end)).slice(pastEventLimit));
- const events=listed.filter(e=>!past.has(e));for(const e of events)delete e.last_end;
- for(const e of events){
-  e.sessions=await all(env.DB,sessionQuery+" WHERE s.event_id=? AND s.status IN('published','cancelled') ORDER BY starts_at",e.id);
-  e.photos=await all(env.DB,"SELECT p.id,p.session_id,p.caption,p.width,p.height FROM event_photos p LEFT JOIN event_sessions s ON s.id=p.session_id WHERE p.event_id=? AND p.status='published' AND (p.session_id IS NULL OR s.status='published') ORDER BY p.sort_order,p.created_at",e.id);
-  if(!e.photos.some(p=>p.id===e.cover_photo_id))e.cover_photo_id=null;
-  for(const s of e.sessions){if(!e.photos.some(p=>p.id===s.cover_photo_id))s.cover_photo_id=null;delete s.form_id;}
- }
+ const events=listed.filter(e=>!past.has(e)).map(publicEventFields);
+ for(const e of events)await withDetails(env.DB,e);
  sortByDate(events);
  return {brand:cfg.brand,english_brand:cfg.english_brand,events,banners:await publicBanners(env.DB),custom_page:customPageMeta(cfg),privacy:{version:cfg.privacy_version,summary:cfg.privacy_summary,body:cfg.privacy_body,statement:cfg.participation_statement}};
 }
