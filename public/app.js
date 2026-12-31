@@ -1,10 +1,10 @@
 import "./site.js";
-import {eventNotesMarkup,splitSessions} from './schedule.js';
+import {eventNotesMarkup,splitSessions,isSessionOpen,isPastEvent,bannerStatus} from './schedule.js';
 import {initAnalytics,track,observeContent} from './analytics.js';
 initAnalytics();
 import {esc,api,toast,dateLabel} from './shared.js';
 import {openForm,useEvents} from './registration.js';
-import {time,isSessionOpen,sessionMarkup,galleryMarkup,bindEvents,eventPath} from './event-view.js';
+import {time,sessionMarkup,galleryMarkup,bindEvents,eventPath} from './event-view.js';
 let data,publicDataState='loading';
 const hero=document.querySelector('.campaign-hero'),heroBox=document.querySelector('#hero-slides'),heroDotsBox=document.querySelector('.hero-dots'),heroControls=document.querySelector('.hero-carousel-controls'),heroToggle=document.querySelector('.hero-play-toggle'),heroAnnouncement=document.querySelector('.hero-announcement'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let heroSlides=[...heroBox.children],heroDots=[],heroIndex=0,heroTimer,userPaused=reducedMotion.matches,heroPointerX;
@@ -23,7 +23,7 @@ let bannersRendered=false;
 function renderBanners(banners){
  if(bannersRendered||!Array.isArray(banners)||!banners.length)return;bannersRendered=true;
  heroBox.innerHTML=banners.map((b,i)=>{const href=b.event_id?`#event-${b.event_id}`:b.link_url||'#activities',external=/^https:/.test(href),label=b.title||b.alt;
-  return `<div class="hero-slide banner-slide" data-hero-slide="${i}" data-hero-title="${esc(label)}"><div class="banner-media"><img${b.height>b.width*1.05?' class="is-portrait"':''} src="/media/${esc(b.image_id)}" alt="${esc(b.alt)}" ${b.width&&b.height?`width="${b.width}" height="${b.height}"`:''} ${i?'loading="lazy"':''} decoding="async"></div>${b.title||b.subtitle||b.event_id?`<div class="ai-hero-footer"${b.event_id?` data-featured-event="${esc(b.event_id)}"`:''}${b.title?' data-fixed-title':''}${b.subtitle?' data-fixed-subtitle':''}><div><strong>${esc(b.title)}</strong><span>${esc(b.subtitle)}</span></div><a class="button" href="${esc(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}>${b.event_id?'查看活動詳情':'了解更多'} <span aria-hidden="true">${external?'↗':'↓'}</span></a></div>`:''}</div>`;}).join('');
+  return `<div class="hero-slide banner-slide" data-hero-slide="${i}" data-hero-title="${esc(label)}"><div class="banner-media"><img${b.height>b.width*1.05?' class="is-portrait"':''} src="/media/${esc(b.image_id)}" alt="${esc(b.alt)}" ${b.width&&b.height?`width="${b.width}" height="${b.height}"`:''} ${i?'loading="lazy"':''} decoding="async"></div>${b.title||b.subtitle||b.event_id?`<div class="ai-hero-footer"${b.event_id?` data-featured-event="${esc(b.event_id)}"`:''}${b.title?' data-fixed-title':''}${b.subtitle?' data-fixed-subtitle':''}><div><strong>${esc(b.title)}</strong><span class="banner-schedule">${esc(b.subtitle)}</span>${b.event_id?'<span class="pill banner-status" hidden></span>':''}</div><a class="button" href="${esc(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}>${b.event_id?'<span class="banner-cta">查看活動詳情</span>':'了解更多'} <span aria-hidden="true">${external?'↗':'↓'}</span></a></div>`:''}</div>`;}).join('');
  heroSlides=[...heroBox.children];
  heroDotsBox.innerHTML=banners.map((b,i)=>`<button class="hero-dot" type="button" data-hero-target="${i}" aria-label="顯示${esc(b.title||b.alt)}" aria-current="false"></button>`).join('');heroDots=[...heroDotsBox.children];
  heroControls.hidden=banners.length<2;heroIndex=0;showHero(0);
@@ -48,22 +48,46 @@ addEventListener('scroll',queueMascot,{passive:true});addEventListener('resize',
 function syncFeaturedActivity(events){
  for(const footer of document.querySelectorAll('[data-featured-event]')){
   const event=events.find(event=>event.id===footer.dataset.featuredEvent);
-  const session=event?.sessions.filter(session=>session.status==='published'&&Date.parse(session.ends_at)>=Date.now()).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))[0];
+  const {session,status,open,cta}=bannerStatus(event);
+  const pill=footer.querySelector('.banner-status');pill.textContent=status;pill.hidden=!status;pill.classList.toggle('orange',!open);
+  footer.querySelector('.banner-cta').textContent=cta;
   if(event&&!('fixedTitle' in footer.dataset))footer.querySelector('strong').textContent=event.title;
   if('fixedSubtitle' in footer.dataset)continue;
-  footer.querySelector('span').textContent=session?`${dateLabel(session.starts_at)} ${time(session.starts_at)}–${time(session.ends_at)}${event.notes?.includes('日期與時間暫定')?'（暫定）':''}${session.fee&&session.fee!=='待定'?' · '+session.fee:''}`:'場次資訊請見活動列表';
+  footer.querySelector('.banner-schedule').textContent=session?`${dateLabel(session.starts_at)} ${time(session.starts_at)}–${time(session.ends_at)}${event.notes?.includes('日期與時間暫定')?'（暫定）':''}${session.fee&&session.fee!=='待定'?' · '+session.fee:''}`:event&&isPastEvent(event)?'':'場次資訊請見活動列表';
  }
 }
-async function load(){
- updateMascotRegistration('loading');
- try{data=await api('/api/public');useEvents(data.events,load);updateMascotRegistration('ready');renderBanners(data.banners);syncFeaturedActivity(data.events);document.querySelector('#events').innerHTML=data.events.length?data.events.map(e=>{
+function eventCard(e){
   const {lead,rest,past}=splitSessions(e.sessions);
-  const sessions=`${[lead].map(s=>s&&sessionMarkup(s,e.title)).join('')}${rest.length?`<details><summary>更多場次（${rest.length}）</summary>${rest.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${past.length?`<details><summary>過往活動（${past.length}）</summary>${past.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${!e.sessions.length?'<p>場次準備中，敬請期待。</p>':''}`;
+  const sessions=`${[lead].map(s=>s&&sessionMarkup(s,e.title)).join('')}${rest.length?`<details><summary>更多場次（${rest.length}）</summary>${rest.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${past.length?`<details><summary>過往場次（${past.length}）</summary>${past.map(s=>sessionMarkup(s,e.title)).join('')}</details>`:''}${!e.sessions.length?'<p>場次準備中，敬請期待。</p>':''}`;
   const path=eventPath(e),share=path?`<div class="event-share"><a class="share-link" href="${esc(path)}">活動頁面 →</a><button class="share-link copy-link" type="button" data-path="${esc(path)}">複製分享連結</button></div>`:'';
   return `<article id="event-${esc(e.id)}" data-event-id="${esc(e.id)}" class="event-card${e.cover_photo_id?' has-cover':''}"><div class="event-visual">${e.cover_photo_id?`${path?`<a class="cover-link" href="${esc(path)}" aria-label="查看「${esc(e.title)}」活動頁面">`:''}<img src="/media/${esc(e.cover_photo_id)}" alt="${esc(e.title)}" loading="lazy" decoding="async">${path?'</a>':''}`:'<div class="shield" aria-hidden="true">✓</div><strong>一起參與<br>社區活動</strong><span>LEARN · CONNECT · PARTICIPATE</span>'}</div><div class="event-body"><div class="event-intro"><span class="pill">社區活動</span><h3>${esc(e.title)}</h3><p class="event-description">${esc(e.description)}</p>${eventNotesMarkup(e)}${e.contact?`<p class="session-note">主辦方聯絡：${esc(e.contact)}</p>`:''}${share}${galleryMarkup(e)}</div><div class="event-sessions">${sessions}</div></div></article>`;
- }).join(''):'<p class="empty">活動準備中，歡迎稍後回來看看。</p>';
+}
+// Short cards with a link to the event page. They keep id="event-..." so older links still land here.
+function archiveMarkup(events,open){
+ if(!events.length)return '';
+ return `<details class="past-events"${open?' open':''}><summary>過往活動（${events.length}）</summary><div class="past-events-grid">${events.map(e=>{const path=eventPath(e)||`/campaign/${encodeURIComponent(e.id)}`,last=e.sessions.at(-1);
+  return `<article id="event-${esc(e.id)}" class="past-event">${e.cover_photo_id?`<img src="/media/${esc(e.cover_photo_id)}?thumb=1" alt="" loading="lazy" decoding="async">`:''}<div class="past-event-body"><p class="past-event-date">${esc(dateLabel(last.starts_at))}</p><h3>${esc(e.title)}</h3><a class="share-link" href="${esc(path)}" aria-label="查看「${esc(e.title)}」活動回顧">查看活動回顧 →</a></div></article>`;}).join('')}</div></details>`;
+}
+// "#event-..." links (banners, older calendar files): open whatever is collapsed around the event, or around its only sign-up button.
+function revealEvent(hash,scroll){
+ let id='';try{id=decodeURIComponent(hash.slice(1));}catch{return;}
+ const card=id.startsWith('event-')&&document.getElementById(id);if(!card)return;
+ const archive=card.closest('details');if(archive)archive.open=true;
+ const joins=[...card.querySelectorAll('.join-button')];if(joins.length&&joins.every(b=>b.closest('details')))joins[0].closest('details').open=true;
+ if(scroll)card.scrollIntoView({block:'start',behavior:'instant'});
+}
+document.addEventListener('click',event=>{const link=event.target.closest?.('a[href^="#event-"]');if(link)revealEvent(link.getAttribute('href'));});
+addEventListener('hashchange',()=>revealEvent(location.hash,true));
+let hashHandled=false;
+async function load(){
+ updateMascotRegistration('loading');
+ try{data=await api('/api/public');useEvents(data.events,load);updateMascotRegistration('ready');renderBanners(data.banners);syncFeaturedActivity(data.events);
+ const box=document.querySelector('#events'),wasOpen=box.querySelector('.past-events')?.open,past=data.events.filter(e=>isPastEvent(e)),active=data.events.filter(e=>!isPastEvent(e));
+ box.innerHTML=(active.length?active.map(eventCard).join(''):`<p class="empty">${past.length?'近期活動準備中':'活動準備中'}，歡迎稍後回來看看。</p>`)+archiveMarkup(past,wasOpen??!active.length);
  bindEvents(document.querySelector('#events'),'activity_card');
  observeContent();
+ // Events arrive after the browser has already looked for the link target.
+ if(!hashHandled){hashHandled=true;revealEvent(location.hash,true);}
  }catch(e){updateMascotRegistration('error');document.querySelector('#events').innerHTML=`<p class="error">${esc(e.message)}</p><button class="button secondary" id="reload">重新載入</button>`;document.querySelector('#reload').onclick=load;}
 }
 load();
