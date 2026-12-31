@@ -16,6 +16,8 @@
 | --- | --- |
 | 在地內容 | `site.config.json`：社區名稱、品牌、標語、外部連結、參加者身分選項、信件署名的**預設值**；主辦方在後台「網站基本資料」儲存的值存於 D1 並優先套用。由 `src/site.js` 合併讀取，前端經 `/site-config.json` 與 `public/site.js` 套用。 |
 | 居民網站 | `public/index.html`、`public/app.js`、`public/styles.css`：主視覺（由後台 Banner 產生）、活動卡片、收費標示、加入行事曆、報名與響應式排版；`public/about.html`、`public/about.js`：區塊式「關於我們」；`public/page.html`、`public/page.js`：主辦方自訂頁面（名稱即選單分頁，由後台決定是否顯示；舊網址 `/safety.html` 轉址到此），兩者共用 `public/blocks.js` 的區塊呈現。 |
+| 活動頁面 | `src/event-page.js`、`public/campaign.html`、`public/campaign.js`：`/campaign/<編號>`，由 Worker 填入連結預覽（OG）標籤；草稿、取消、隱藏或刪除的活動一律 404。編號 `events.campaign_no` 由 `migrations/0008_event_campaign_no.sql` 的觸發器自動產生，新增活動的程式不必處理。 |
+| 報名表單 | `public/registration.js`（報名視窗、Turnstile、送出）與 `public/event-view.js`（場次、相簿、分享連結、手機選單）由首頁與活動頁面共用；修改時兩頁都要檢查。 |
 | 共用介面邏輯 | `public/shared.js`：API 呼叫、欄位呈現、答案讀取及顯示工具；變更時檢查居民端與後台的使用處。 |
 | 管理後台 | `public/admin/`：活動、場次、報名、照片及其他管理操作；`public/admin/tools.js`：新增活動精靈、隱藏／刪除／復原、代填與刪除報名者、統計、首頁 Banner、關於我們與自訂頁面編輯器（儲存即生效，不需部署）；`public/admin/account.js`：登入畫面、修改密碼、管理員帳號（新增、重設密碼、移除、模組權限）與「網站基本資料」。 |
 | 路由與安全標頭 | `src/worker.js`：靜態檔案、API、媒體路由、安全標頭與排程入口。 |

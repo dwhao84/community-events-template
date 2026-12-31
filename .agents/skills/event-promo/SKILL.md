@@ -14,7 +14,7 @@ description: 依網站上的活動資料寫宣傳文案：LINE 群組訊息、Fa
 - 名額只寫總名額或「名額有限」，**不要寫剩餘名額**，因為數字隨時在變。
 - 報名送出後要等主辦方確認才算有名額。文案寫「報名後會收到 Email 通知」，不要寫「報名即保留名額」。
 - 不放任何報名者資料，也不寫「已有 XX 人報名」，除非主辦方明確要求並提供數字。
-- 網站連結用輸出裡的 `event_url`；要加入行事曆就附 `calendar_google`（Google 日曆）或 `calendar_ics`（iPhone／Outlook）。
+- 網站連結用輸出裡的 `event_url`（活動頁面，貼到 LINE 或 Facebook 會自動顯示活動名稱與封面）；要加入行事曆就附 `calendar_google`（Google 日曆）或 `calendar_ics`（iPhone／Outlook）。
 
 ## 步驟
 

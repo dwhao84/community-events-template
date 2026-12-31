@@ -30,7 +30,7 @@
 | mascot_action | 吉祥物操作／外連 | action |
 | outbound_click | LINE、叮咚網站 | destination、entry_point |
 
-使用 `activity_session_id` 表示活動場次，避免與 GA4 自身的工作階段 session_id 混淆。entry_point 為 navigation、hero_safety、hero_ai、activity_card、mascot；destination 為 line、dingdong；error_type 為 form_changed、rate_limited、conflict、validation、server、network。不傳原始錯誤文字。
+使用 `activity_session_id` 表示活動場次，避免與 GA4 自身的工作階段 session_id 混淆。entry_point 為 navigation、hero_safety、hero_ai、activity_card、campaign_page（活動頁面）、mascot；destination 為 line、dingdong；error_type 為 form_changed、rate_limited、conflict、validation、server、network。不傳原始錯誤文字。
 
 曝光以每次頁面、每個活動／區塊去重；切到背景分頁會中斷 1 秒計時，活動重新整理不重計已曝光項目。開表失敗不算 registration_open。沒有後端 Measurement Protocol、使用者識別碼或跨裝置身分比對。
 
