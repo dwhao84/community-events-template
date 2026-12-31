@@ -114,7 +114,7 @@ function feeEstimate(s,people){
 }
 // Mirrors the paper sign-in sheet: one block per seat with 姓名, 大／小 + 性別, 身分 and the session's fee.
 let participantDraft=[];
-function feeText(fee){const t=String(fee||'').trim(),amount=(t.match(/\d[\d,]*/)?.[0]||'').replaceAll(',','');return t==='免費'?'☑ 免費':amount?`☑ 繳費 ${amount} 元`:t||'依主辦方公告';}
+function feeText(fee){const t=String(fee||'').trim(),amount=(t.match(/\d[\d,]*/)?.[0]||'').replaceAll(',','');return t==='免費'?'☑\uFE0E 免費':amount?`☑\uFE0E 繳費 ${amount} 元`:t||'依主辦方公告';}
 function readParticipants(form){return [...form.querySelectorAll('.participant-row')].map(row=>{const v=k=>row.querySelector(`input[data-k="${k}"]:checked`)?.value||'';return {name:row.querySelector('input[data-k=name]').value.trim(),age_group:v('age_group'),gender:v('gender'),identity:v('identity')};});}
 function drawParticipants(form,info,count){
  const box=form.querySelector('#participant-rows');if(!box)return;const max=info.form.participants.max,n=Math.max(1,Math.min(max,Math.floor(count)||1));
