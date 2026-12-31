@@ -282,7 +282,7 @@ export async function publicBlocks(db,page){
 // ---------- Public calendar file ----------
 export async function calendarFile(env,id,origin){
  const s=await one(env.DB,"SELECT s.id,s.event_id,s.starts_at,s.ends_at,s.location,s.fee,s.supplies,s.status,s.revision,e.title FROM event_sessions s JOIN events e ON e.id=s.event_id WHERE s.id=? AND s.status IN('published','cancelled') AND e.status IN('published','cancelled') AND e.hidden=0 AND e.deleted_at IS NULL",id);
- if(!s)fail(404,'找不到場次');
+ if(!s)fail(404,'找不到場次');s.campaign_no=(await one(env.DB,'SELECT * FROM events WHERE id=?',s.event_id))?.campaign_no;
  const base=siteURL(env,origin);let host='community-events';try{host=new URL(base).hostname||host;}catch{}
  return new Response(sessionICS(s,{siteUrl:base,host}),{headers:{'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':`attachment; filename="event-${encodeURIComponent(s.id).slice(0,60)}.ics"`,'Cache-Control':'no-store'}});
 }

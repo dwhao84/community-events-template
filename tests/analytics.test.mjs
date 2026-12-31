@@ -72,14 +72,14 @@ test('visibility requires 50% for a full second, cancels on hide and deduplicate
 });
 
 function registrationUI(){
- const events=[],handlers={},button={disabled:false},form={elements:{privacy_consent:{checked:true},participation_consent:{checked:true}},querySelector:selector=>selector==='#name-handwriting'?null:button,querySelectorAll:()=>[],addEventListener:(name,fn)=>handlers[name]=fn};
+ const tracked=[],handlers={},button={disabled:false},form={elements:{privacy_consent:{checked:true},participation_consent:{checked:true}},querySelector:selector=>selector==='#name-handwriting'?null:button,querySelectorAll:()=>[],addEventListener:(name,fn)=>handlers[name]=fn};
  const ui={innerHTML:'',textContent:'',scrollIntoView(){},append(){}};
  let response={code:'PRIVATE',status:'pending',seats:3},reject,deferred;
- const context={Set,Date,JSON,namePad:null,registrationContext:{},formStarted:false,submitting:false,formRequest:0,trackedSubmissions:new Set(),data:{events:[{id:'event-1',title:'測試活動',sessions:[{id:'session-1'}]}]},dialog:{open:false,showModal(){this.open=true;},close(){this.open=false;}},content:ui,document:{querySelector:selector=>selector==='#registration-form'?form:selector==='#done'?{}:ui,createElement:()=>ui},crypto:{randomUUID:()=> 'private-submission-id'},api:async path=>{if(path.endsWith('/form'))return {session:{starts_at:'2026-11-01T00:00:00Z',location:'社區'},form:{id:'form-1',fields:[]},privacy:{summary:'',body:'',statement:'',version:'v1'}};if(reject)throw reject;if(deferred)return deferred;return response;},track:(name,params)=>events.push({name,params:JSON.parse(JSON.stringify(params))}),errorType,readAnswers:()=>({email:'private@example.com'}),esc:x=>x,dateLabel:()=>'',time:()=>'',fieldMarkup:()=>'',statusLabel:x=>x,load(){},CSS:{escape:x=>x},window:{dispatchEvent(){}},Event};
+ const context={Set,Date,JSON,namePad:null,registrationContext:{},formStarted:false,submitting:false,formRequest:0,trackedSubmissions:new Set(),events:[{id:'event-1',title:'測試活動',sessions:[{id:'session-1'}]}],dialog:{open:false,showModal(){this.open=true;},close(){this.open=false;}},content:ui,document:{querySelector:selector=>selector==='#registration-form'?form:selector==='#done'?{}:ui,createElement:()=>ui},crypto:{randomUUID:()=> 'private-submission-id'},api:async path=>{if(path.endsWith('/form'))return {session:{starts_at:'2026-11-01T00:00:00Z',location:'社區'},form:{id:'form-1',fields:[]},privacy:{summary:'',body:'',statement:'',version:'v1'}};if(reject)throw reject;if(deferred)return deferred;return response;},track:(name,params)=>tracked.push({name,params:JSON.parse(JSON.stringify(params))}),errorType,readAnswers:()=>({email:'private@example.com'}),esc:x=>x,dateLabel:()=>'',time:()=>'',fieldMarkup:()=>'',statusLabel:x=>x,load(){},CSS:{escape:x=>x},window:{dispatchEvent(){}},Event};
  vm.createContext(context);
- const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../public/registration.js',import.meta.url),'utf8');
  vm.runInContext(source.slice(source.indexOf('async function openForm('),source.indexOf('// Keep an open registration')),context);
- return {context,events,handlers,form,setResponse:value=>response=value,setError:value=>reject=value,setDeferred:value=>deferred=value};
+ return {context,events:tracked,handlers,form,setResponse:value=>response=value,setError:value=>reject=value,setDeferred:value=>deferred=value};
 }
 test('registration start once per form; successful and waitlisted results retain context without personal data',async()=>{
  const b=registrationUI();await b.context.openForm('session-1',{},'mascot');b.handlers.input();b.handlers.change();

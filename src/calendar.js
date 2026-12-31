@@ -9,7 +9,7 @@ export function fold(line){
  out.push(cur);return out.join('\r\n ');
 }
 export function sessionICS(s,{siteUrl='',host='community-events',now=new Date()}={}){
- const url=siteUrl?`${siteUrl}/#event-${s.event_id}`:'';
+ const url=siteUrl?siteUrl+(s.campaign_no?`/campaign/${s.campaign_no}`:`/#event-${s.event_id}`):'';
  const description=[s.fee?`費用：${s.fee}`:'',s.supplies||'',url?`活動資訊：${url}`:''].filter(Boolean).join('\n');
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Community Events//Calendar//ZH-TW','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
   `UID:${s.id}@${host}`,`DTSTAMP:${stamp(now)}`,`DTSTART:${stamp(s.starts_at)}`,`DTEND:${stamp(s.ends_at)}`,`SEQUENCE:${Math.max(0,(s.revision||1)-1)}`,

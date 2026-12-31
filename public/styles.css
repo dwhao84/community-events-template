@@ -234,3 +234,17 @@ body:not(.resource-page)>footer{display:grid;grid-template-columns:1fr 1fr;gap:4
 .hero-carousel-controls[hidden]{display:none}
 /* Menu tab for the organizer-defined page stays hidden until the admin turns it on (component link styles would otherwise show it). */
 a[data-custom-page][hidden],.site-header #site-nav a[data-custom-page][hidden],body>footer>a[data-custom-page][hidden]:not(.brand){display:none}
+
+/* Event page (/campaign/3) and share links */
+.cover-link{display:block}
+.event-share{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.share-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:2px solid var(--c-bddff2);border-radius:10px;background:var(--c-eef8ff);color:var(--deep-blue);font-size:15px;font-weight:800;text-decoration:none}
+.share-link:hover{border-color:var(--deep-blue)}
+.campaign-main{width:min(100% - 80px,880px);margin:0 auto;padding:24px 0 72px}
+.campaign-back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px;font-weight:800;color:var(--deep-blue)}
+.campaign-card.has-cover .event-body{display:block}
+.campaign-card h1{margin:0 0 12px;font-size:32px;line-height:1.35;font-weight:950;color:var(--deep-blue);overflow-wrap:anywhere}
+.campaign-card .event-sessions h2{margin:28px 0 14px;font-size:21px;font-weight:900;color:var(--deep-blue)}
+.campaign-missing{padding:48px 0;text-align:center}
+@media(max-width:900px){.campaign-main{width:calc(100% - 40px)}}
+@media(max-width:680px){.campaign-main{width:calc(100% - 32px);padding:12px 0 48px}.campaign-card h1{font-size:26px}.share-link{flex:1 1 auto}}

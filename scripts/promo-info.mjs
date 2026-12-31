@@ -17,7 +17,7 @@ const events=data.events.filter(e=>!filter||e.id===filter||e.title.includes(filt
 if(!events.length){console.error(filter?`公開網站上找不到「${filter}」。活動可能是草稿、已隱藏或已刪除。`:'公開網站上目前沒有活動。');process.exit(2);}
 const out={brand:data.brand,site,events:events.map(e=>({
  id:e.id,title:e.title,description:e.description,notes:e.notes,contact:e.contact,
- event_url:`${site}/#event-${e.id}`,
+ event_url:e.campaign_no?`${site}/campaign/${e.campaign_no}`:`${site}/#event-${e.id}`,
  cover_image:e.cover_photo_id?`${site}/media/${e.cover_photo_id}`:null,
  sessions:e.sessions.map(s=>{
   const ended=Date.parse(s.ends_at)<now,full=s.capacity>0&&s.occupied>=s.capacity;
