@@ -1,9 +1,9 @@
 // Event pieces shared by the home page and the single event page: sessions, photos, share link, header menu.
 import {esc,toast,dateLabel,calendarMenu,feeBadge} from './shared.js';
+import {isSessionOpen} from './schedule.js';
 import {track} from './analytics.js';
 import {openForm} from './registration.js';
 export const time=v=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v));
-export function isSessionOpen(s,now=Date.now()){return Boolean(s.registration_open&&s.status==='published'&&Date.parse(s.starts_at)>now&&Date.parse(s.ends_at)>now&&(!s.opens_at||Date.parse(s.opens_at)<=now)&&(!s.closes_at||Date.parse(s.closes_at)>now));}
 export function sessionMarkup(s,title=''){
  const ended=Date.parse(s.ends_at)<Date.now(),notStarted=Date.parse(s.starts_at)>Date.now();
  const open=isSessionOpen(s);

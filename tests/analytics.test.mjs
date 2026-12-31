@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {sanitizeParams,safeLocation,consentValue,errorType} from '../public/analytics.js';
 import {handle} from '../src/worker.js';
+import {bannerStatus,isPastEvent} from '../public/schedule.js';
 
 test('analytics strips personal fields, unsafe values, query strings and fragments',()=>{
  assert.deepEqual(sanitizeParams({event_id:'anti-fraud',activity_session_id:'s-1',email:'a@example.com',answers:{},entry_point:'a@example.com',participant_count:3,registration_status:'waitlisted',code:'DN-1'}),{event_id:'anti-fraud',activity_session_id:'s-1',participant_count:3,registration_status:'waitlisted'});
@@ -120,15 +121,21 @@ test('withdrawal defers reload while registration is open and completes when saf
 
 test('featured activity dates, tentative status and fees follow each live event',()=>{
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
- const makeFooter=id=>{const title={},label={};return {title,label,dataset:{featuredEvent:id},querySelector:selector=>selector==='strong'?title:label};};
+ const makeFooter=id=>{const title={},label={},cta={},pill={classList:{toggle:(name,on)=>{pill[name]=on;}}};return {title,label,cta,pill,dataset:{featuredEvent:id},querySelector:selector=>({strong:title,'.banner-schedule':label,'.banner-cta':cta,'.banner-status':pill})[selector]};};
  const ai=makeFooter('ai-short-video'),digital=makeFooter('digital-life');
- const context={Date,document:{querySelectorAll:()=>[ai,digital]},dateLabel:value=>value.slice(0,10),time:value=>value.slice(11,16)};
- vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function syncFeaturedActivity('),source.indexOf('async function load(')),context);
+ const context={bannerStatus,isPastEvent,document:{querySelectorAll:()=>[ai,digital]},dateLabel:value=>value.slice(0,10),time:value=>value.slice(11,16)};
+ vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function syncFeaturedActivity('),source.indexOf('function eventCard(')),context);
  const session={status:'published',starts_at:'2099-11-21T05:30:00Z',ends_at:'2099-11-21T06:30:00Z'};
  context.syncFeaturedActivity([{id:'ai-short-video',title:'新標題',sessions:[session]},{id:'digital-life',title:'手機與 3C 生活應用教學',notes:'日期與時間暫定',sessions:[{...session,fee:'免費',starts_at:'2099-12-27T05:30:00Z',ends_at:'2099-12-27T06:30:00Z'}]}]);
  assert.equal(ai.title.textContent,'新標題');assert.equal(ai.label.textContent,'2099-11-21 05:30–06:30');
  assert.equal(digital.title.textContent,'手機與 3C 生活應用教學');assert.equal(digital.label.textContent,'2099-12-27 05:30–06:30（暫定） · 免費');
  context.syncFeaturedActivity([{id:'digital-life',title:'改期活動',notes:'日期已確認',sessions:[{...session,fee:'待定'}]}]);
  assert.equal(digital.label.textContent,'2099-11-21 05:30–06:30');
+ context.syncFeaturedActivity([{id:'digital-life',title:'x',sessions:[{...session,registration_open:1,capacity:5,occupied:1}]}]);
+ assert.equal(digital.pill.textContent,'開放報名中');assert.equal(digital.pill.hidden,false);assert.equal(digital.pill.orange,false);assert.equal(digital.cta.textContent,'前往報名');
+ context.syncFeaturedActivity([{id:'digital-life',title:'x',sessions:[{...session,starts_at:'2020-01-01T00:00:00Z',ends_at:'2020-01-01T01:00:00Z'}]}]);
+ assert.equal(digital.pill.textContent,'活動已結束');assert.equal(digital.label.textContent,'');assert.equal(digital.cta.textContent,'查看活動回顧');
+ digital.dataset.fixedSubtitle='';digital.label.textContent='主辦方自訂文字';context.syncFeaturedActivity([{id:'digital-life',title:'x',sessions:[{...session,registration_open:1,capacity:5,occupied:5}]}]);
+ assert.equal(digital.label.textContent,'主辦方自訂文字');assert.equal(digital.pill.textContent,'名額已滿，可登記候補');delete digital.dataset.fixedSubtitle;
  context.syncFeaturedActivity([]);assert.equal(ai.label.textContent,'場次資訊請見活動列表');assert.equal(digital.label.textContent,'場次資訊請見活動列表');
 });
